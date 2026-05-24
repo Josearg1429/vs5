@@ -1,0 +1,1767 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Vanguard Sentinel</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#050B18;--bg2:#0D1B2E;--cyan:#00D4FF;--purple:#7B2FBE;
+  --green:#00FF88;--gold:#FFD700;--red:#FF4757;
+  --txt:#E2E8F0;--muted:#7A8FA6;
+  --fh:'Space Grotesk',sans-serif;--fb:'Inter',sans-serif;--fm:'JetBrains Mono',monospace;
+}
+html,body{width:100%;height:100%;overflow:hidden;background:var(--bg);color:var(--txt);font-family:var(--fb)}
+
+/* ── OVERLAYS ── */
+#scanlines{position:fixed;inset:0;background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,.07) 2px,rgba(0,0,0,.07) 4px);pointer-events:none;z-index:9000;animation:scan-drift 10s linear infinite}
+@keyframes scan-drift{0%{background-position:0 0}100%{background-position:0 80px}}
+#vignette{position:fixed;inset:0;background:radial-gradient(ellipse at center,transparent 55%,rgba(0,0,0,.75) 100%);pointer-events:none;z-index:9001}
+#glitch-tear{position:fixed;left:0;right:0;height:3px;opacity:0;pointer-events:none;z-index:9002;transition:opacity .05s}
+#noise-flash{position:fixed;inset:0;opacity:0;pointer-events:none;z-index:8999;background:rgba(0,212,255,.03)}
+@keyframes body-flicker{0%,96%,100%{opacity:1}97%{opacity:.9}98%{opacity:.97}99%{opacity:.85}}
+body{animation:body-flicker 12s infinite}
+
+/* ── VIDEO BACKGROUND ── */
+#bg-video{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;z-index:-1;opacity:.32;filter:brightness(.6) saturate(1.4);transition:filter .5s}
+body.t-cyber #bg-video{filter:hue-rotate(175deg) saturate(2.2) brightness(.44)}
+body.t-hack  #bg-video{filter:hue-rotate(90deg)  saturate(2.5) brightness(.5)}
+
+/* ── CANVAS ── */
+#bg-canvas{position:fixed;inset:0;z-index:0;pointer-events:none;opacity:.22}
+
+/* ── PROGRESS ── */
+#progress-bar{position:fixed;top:0;left:0;height:2px;background:linear-gradient(90deg,var(--cyan),var(--purple));box-shadow:0 0 8px var(--cyan);transition:width .4s ease;z-index:100}
+
+/* ── SLIDES ── */
+#slides-container{width:100vw;height:100vh;position:relative}
+.slide{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:64px 80px 80px;opacity:0;pointer-events:none;z-index:1}
+.slide.active{opacity:1;pointer-events:all;animation:mtx-in .68s cubic-bezier(.16,1,.36,1) both}
+.slide.exit-up{pointer-events:none;animation:mtx-out-up .30s ease-in both}
+.slide.exit-down{pointer-events:none;animation:mtx-out-down .30s ease-in both}
+@keyframes mtx-in{
+  0%  {opacity:0;filter:brightness(6) saturate(8) hue-rotate(-20deg);transform:translateY(14px) scaleX(.994);clip-path:inset(0 0 100% 0)}
+  18% {opacity:.4;filter:brightness(3.5) saturate(5);clip-path:inset(0 0 74% 0)}
+  42% {opacity:.75;filter:brightness(2) saturate(2.8);clip-path:inset(0 0 30% 0);transform:translateY(5px)}
+  70% {opacity:.95;filter:brightness(1.2) saturate(1.4);clip-path:inset(0 0 4% 0);transform:translateY(1px)}
+  100%{opacity:1;filter:brightness(1) saturate(1);transform:translateY(0) scaleX(1);clip-path:inset(0 0 0% 0)}
+}
+@keyframes mtx-out-up{
+  0%  {opacity:1;filter:brightness(1);transform:translateY(0);clip-path:inset(0 0 0 0)}
+  30% {opacity:.6;filter:brightness(4) hue-rotate(28deg) saturate(6);transform:translateY(-7px)}
+  100%{opacity:0;filter:brightness(8) saturate(8);transform:translateY(-32px);clip-path:inset(100% 0 0 0)}
+}
+@keyframes mtx-out-down{
+  0%  {opacity:1;filter:brightness(1);transform:translateY(0);clip-path:inset(0 0 0 0)}
+  30% {opacity:.6;filter:brightness(4) hue-rotate(-28deg) saturate(6);transform:translateY(7px)}
+  100%{opacity:0;filter:brightness(8) saturate(8);transform:translateY(32px);clip-path:inset(0 0 100% 0)}
+}
+
+/* ── MATRIX SCAN SWEEP ── */
+#mtx-scan{position:fixed;left:0;right:0;height:70px;top:-70px;pointer-events:none;z-index:9405;opacity:0;mix-blend-mode:screen;background:linear-gradient(180deg,transparent 0%,rgba(0,212,255,.12) 20%,rgba(180,240,255,.7) 50%,rgba(0,212,255,.12) 80%,transparent 100%)}
+body.t-cyber #mtx-scan{background:linear-gradient(180deg,transparent 0%,rgba(244,44,29,.12) 20%,rgba(255,200,195,.7) 50%,rgba(244,44,29,.12) 80%,transparent 100%)}
+body.t-hack  #mtx-scan{background:linear-gradient(180deg,transparent 0%,rgba(0,255,65,.12) 20%,rgba(180,255,195,.7) 50%,rgba(0,255,65,.12) 80%,transparent 100%)}
+
+/* ── CONTROLS (oculto — navegar con flechas del teclado) ── */
+#controls{display:none}
+#dots{display:flex;gap:7px;align-items:center}
+.dot{width:7px;height:7px;border-radius:50%;background:rgba(0,212,255,.2);cursor:pointer;transition:all .2s}
+.dot.active{background:var(--cyan);box-shadow:0 0 8px var(--cyan);transform:scale(1.35)}
+#counter{position:fixed;bottom:22px;right:28px;font-family:var(--fm);font-size:11px;color:var(--muted);letter-spacing:.12em;z-index:200}
+#fs-hint{position:fixed;bottom:22px;left:28px;font-family:var(--fm);font-size:10px;color:rgba(0,212,255,.3);letter-spacing:.1em;z-index:200}
+
+/* ── UTILITY ── */
+.tag{display:inline-block;font-family:var(--fm);font-size:11px;padding:4px 12px;border-radius:20px;border:1px solid rgba(0,212,255,.35);color:var(--cyan);background:rgba(0,212,255,.06)}
+.slide-title{font-family:var(--fh);font-size:clamp(20px,2.8vw,32px);font-weight:700;margin-bottom:28px;text-align:center}
+.slide-title span{color:var(--cyan)}
+.card{background:var(--bg2);border:1px solid rgba(0,212,255,.15);border-radius:12px;padding:22px}
+
+/* ── GLITCH ── */
+.glitch{position:relative;display:inline-block}
+.glitch::before,.glitch::after{content:attr(data-text);position:absolute;top:0;left:0;width:100%;height:100%}
+.glitch::before{color:var(--cyan);animation:g1 4s infinite;clip-path:polygon(0 0,100% 0,100% 35%,0 35%)}
+.glitch::after{color:var(--purple);animation:g2 4s infinite;clip-path:polygon(0 65%,100% 65%,100% 100%,0 100%)}
+@keyframes g1{0%,90%,100%{transform:none;opacity:0}91%{transform:translate(-4px,1px);opacity:.9}93%{transform:translate(3px,-2px);opacity:.7}95%{transform:none;opacity:0}}
+@keyframes g2{0%,90%,100%{transform:none;opacity:0}92%{transform:translate(4px,2px);opacity:.9}94%{transform:translate(-3px,-1px);opacity:.7}96%{transform:none;opacity:0}}
+.glitch-hard::before{animation-duration:2s}
+.glitch-hard::after{animation-duration:2s}
+
+/* ── DOT DETAIL POPUP ── */
+#dot-popup{
+  position:fixed;bottom:68px;left:50%;transform:translateX(-50%) translateY(14px);
+  width:min(500px,88vw);
+  background:#03080f;
+  border:1px solid rgba(0,212,255,.4);
+  border-radius:12px;
+  z-index:450;opacity:0;pointer-events:none;
+  transition:opacity .22s,transform .22s;
+  box-shadow:0 0 50px rgba(0,212,255,.14),0 0 1px rgba(0,212,255,.7);
+  overflow:hidden;
+}
+#dot-popup.open{opacity:1;pointer-events:all;transform:translateX(-50%) translateY(0)}
+.dp-head{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;
+  padding:10px 14px;
+  border-bottom:1px solid rgba(0,212,255,.12);
+  background:rgba(0,212,255,.035);
+}
+.dp-num{font-family:var(--fm);font-size:9px;color:rgba(0,212,255,.45);letter-spacing:.18em;flex-shrink:0}
+.dp-hd-title{font-family:var(--fm);font-size:11px;color:var(--cyan);letter-spacing:.1em;flex:1;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dp-close{background:none;border:1px solid rgba(255,255,255,.1);color:var(--muted);width:22px;height:22px;border-radius:4px;cursor:pointer;font-size:11px;display:flex;align-items:center;justify-content:center;transition:all .2s;flex-shrink:0}
+.dp-close:hover{border-color:var(--red);color:var(--red)}
+.dp-body{padding:14px 16px}
+.dp-subtitle{font-family:var(--fb);font-size:13px;font-weight:600;color:var(--txt);margin-bottom:10px;line-height:1.4}
+.dp-tags{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:12px}
+.dp-tag{font-family:var(--fm);font-size:9px;padding:3px 8px;border-radius:3px;background:rgba(0,212,255,.06);border:1px solid rgba(0,212,255,.2);color:rgba(0,212,255,.65);letter-spacing:.08em}
+.dp-points{list-style:none;display:flex;flex-direction:column;gap:7px;margin-bottom:14px}
+.dp-points li{display:flex;gap:9px;align-items:flex-start;font-family:var(--fb);font-size:11.5px;color:rgba(226,232,240,.82);line-height:1.45}
+.dp-points li::before{content:'◆';font-size:6px;color:var(--cyan);margin-top:4px;flex-shrink:0}
+.dp-goto{
+  width:100%;padding:9px;
+  background:rgba(0,212,255,.07);border:1px solid rgba(0,212,255,.28);
+  border-radius:6px;color:var(--cyan);font-family:var(--fm);font-size:10px;
+  letter-spacing:.12em;cursor:pointer;transition:all .2s;text-transform:uppercase;
+}
+.dp-goto:hover{background:rgba(0,212,255,.16);box-shadow:0 0 16px rgba(0,212,255,.22)}
+/* Dot hover label */
+.dot{position:relative}
+.dot-lbl{
+  position:absolute;bottom:calc(100% + 7px);left:50%;transform:translateX(-50%);
+  font-family:var(--fm);font-size:8px;color:var(--cyan);letter-spacing:.1em;
+  white-space:nowrap;background:rgba(3,8,15,.92);
+  border:1px solid rgba(0,212,255,.3);border-radius:3px;
+  padding:3px 7px;opacity:0;pointer-events:none;transition:opacity .15s;
+}
+.dot:hover .dot-lbl{opacity:1}
+
+/* ── MYSTERY CONTROL PANEL (right side) ── */
+#ctrl-panel{position:fixed;right:18px;top:50%;transform:translateY(-50%);z-index:300;display:flex;flex-direction:column;align-items:center;gap:6px}
+#ctrl-panel-label{font-family:var(--fm);font-size:7px;color:rgba(0,212,255,.3);letter-spacing:.2em;writing-mode:vertical-rl;text-orientation:mixed;margin-bottom:6px;text-transform:uppercase}
+.mystery-btn{width:46px;height:46px;border-radius:8px;background:rgba(5,11,24,.9);border:1px solid rgba(0,212,255,.25);color:var(--cyan);font-family:var(--fm);font-size:9px;font-weight:700;cursor:pointer;letter-spacing:.06em;transition:all .2s;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;backdrop-filter:blur(4px)}
+.mystery-btn .btn-dot{width:5px;height:5px;border-radius:50%;background:rgba(0,212,255,.4);transition:all .2s}
+.mystery-btn:hover{background:rgba(0,212,255,.1);border-color:var(--cyan);box-shadow:0 0 16px rgba(0,212,255,.3),inset 0 0 10px rgba(0,212,255,.05)}
+.mystery-btn:hover .btn-dot{background:var(--cyan);box-shadow:0 0 6px var(--cyan)}
+.mystery-btn.lit{border-color:var(--cyan);box-shadow:0 0 22px rgba(0,212,255,.5);animation:btn-glow 1.2s ease-in-out infinite}
+.mystery-btn.lit .btn-dot{background:var(--cyan);box-shadow:0 0 8px var(--cyan)}
+@keyframes btn-glow{0%,100%{box-shadow:0 0 22px rgba(0,212,255,.5)}50%{box-shadow:0 0 36px rgba(0,212,255,.8),0 0 60px rgba(0,212,255,.2)}}
+
+/* ── PANEL MODALS ── */
+#panel-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:490;opacity:0;pointer-events:none;transition:opacity .3s;backdrop-filter:blur(6px)}
+#panel-backdrop.open{opacity:1;pointer-events:all}
+.panel{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%) scale(.92);width:min(860px,92vw);max-height:82vh;background:#03080f;border:1px solid rgba(0,212,255,.35);border-radius:14px;z-index:500;opacity:0;pointer-events:none;transition:opacity .3s,transform .3s;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 0 80px rgba(0,212,255,.12),0 0 1px rgba(0,212,255,.5)}
+.panel.open{opacity:1;pointer-events:all;transform:translate(-50%,-50%) scale(1)}
+.p-head{padding:12px 18px;border-bottom:1px solid rgba(0,212,255,.12);background:rgba(0,212,255,.03);display:flex;justify-content:space-between;align-items:center;flex-shrink:0}
+.p-title{font-family:var(--fm);font-size:11px;color:var(--cyan);letter-spacing:.14em}
+.p-title .blink{animation:blink .8s step-end infinite}
+@keyframes blink{50%{opacity:0}}
+.p-close{background:none;border:1px solid rgba(255,255,255,.12);color:var(--muted);width:26px;height:26px;border-radius:4px;cursor:pointer;font-size:13px;transition:all .2s}
+.p-close:hover{border-color:var(--red);color:var(--red)}
+.p-body{padding:18px;flex:1;overflow-y:auto;font-family:var(--fm);font-size:12px}
+.p-body::-webkit-scrollbar{width:4px}
+.p-body::-webkit-scrollbar-track{background:transparent}
+.p-body::-webkit-scrollbar-thumb{background:rgba(0,212,255,.3);border-radius:2px}
+.p-status{display:flex;gap:16px;flex-wrap:wrap;margin-bottom:14px;padding:8px 12px;background:rgba(0,212,255,.04);border-radius:6px;border:1px solid rgba(0,212,255,.1)}
+.st{font-size:10px;letter-spacing:.08em;display:flex;align-items:center;gap:5px}
+.st.ok{color:var(--green)}.st.info{color:var(--cyan)}.st.warn{color:var(--gold)}
+.st::before{content:'●';font-size:7px}
+
+/* SYS panel */
+.sys-table{width:100%;border-collapse:collapse;font-size:11.5px}
+.sys-table th{text-align:left;color:var(--cyan);padding:8px 10px;border-bottom:1px solid rgba(0,212,255,.15);font-size:10px;letter-spacing:.1em}
+.sys-table td{padding:7px 10px;border-bottom:1px solid rgba(255,255,255,.04);color:var(--txt)}
+.sys-table tr:hover td{background:rgba(0,212,255,.04)}
+.pct-bar{height:5px;background:rgba(0,212,255,.12);border-radius:3px;overflow:hidden;min-width:60px}
+.pct-fill{height:100%;background:linear-gradient(90deg,var(--cyan),var(--green));border-radius:3px;transition:width .5s}
+.badge-ok{background:rgba(0,255,136,.1);color:var(--green);border:1px solid rgba(0,255,136,.25);padding:2px 8px;border-radius:10px;font-size:9px}
+.badge-warn{background:rgba(255,215,0,.1);color:var(--gold);border:1px solid rgba(255,215,0,.25);padding:2px 8px;border-radius:10px;font-size:9px}
+#heartbeat-wrap{height:40px;margin-bottom:14px;position:relative;overflow:hidden}
+#heartbeat-svg{width:100%;height:40px}
+
+/* DB panel */
+#db-terminal{background:#010509;border-radius:8px;padding:14px;font-size:11.5px;height:360px;overflow:hidden;position:relative}
+.db-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:14px}
+.db-stat{background:rgba(0,212,255,.05);border:1px solid rgba(0,212,255,.12);border-radius:6px;padding:10px;text-align:center}
+.db-stat-val{color:var(--cyan);font-size:18px;font-weight:700;margin-bottom:2px}
+.db-stat-lbl{color:var(--muted);font-size:9px;letter-spacing:.08em}
+#db-lines{line-height:1.7}
+.db-prompt{color:rgba(0,212,255,.5)}
+.db-sql{color:#a8ff78}
+.db-result{color:var(--muted)}
+.db-error{color:var(--red)}
+.db-cursor{display:inline-block;width:7px;height:13px;background:var(--cyan);animation:blink .7s step-end infinite;vertical-align:text-bottom}
+
+/* NET panel */
+#net-svg-wrap{position:relative;height:320px}
+#net-svg{width:100%;height:100%}
+.net-stats-row{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:12px}
+.net-stat{background:rgba(0,212,255,.04);border:1px solid rgba(0,212,255,.1);border-radius:6px;padding:10px;text-align:center}
+.net-stat-val{font-size:17px;font-weight:700;color:var(--cyan)}
+.net-stat-lbl{font-size:9px;color:var(--muted);letter-spacing:.08em;margin-top:2px}
+
+/* LOG panel */
+#log-container{height:380px;overflow-y:auto;background:#010509;border-radius:8px;padding:12px}
+#log-container::-webkit-scrollbar{width:3px}
+#log-container::-webkit-scrollbar-thumb{background:rgba(0,212,255,.3)}
+.log-entry{padding:3px 0;border-bottom:1px solid rgba(255,255,255,.03);font-size:11px;line-height:1.6;display:flex;gap:10px}
+.log-ts{color:var(--muted);flex-shrink:0}
+.log-user{flex-shrink:0}
+.log-user.admin{color:#b48eff}
+.log-user.doc{color:var(--cyan)}
+.log-user.sys{color:var(--gold)}
+.log-action{color:var(--txt)}
+.log-action.ins{color:var(--green)}
+.log-action.upd{color:var(--gold)}
+.log-action.sel{color:var(--cyan)}
+.log-action.bak{color:var(--purple);color:#c084fc}
+
+/* ENC panel */
+#enc-body{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.enc-block{background:#010509;border-radius:8px;padding:14px;border:1px solid rgba(255,255,255,.06)}
+.enc-label{font-size:9px;color:var(--muted);letter-spacing:.12em;margin-bottom:10px;text-transform:uppercase}
+#enc-plain{color:#a8ff78;font-size:11px;line-height:1.7;word-break:break-all}
+#enc-cipher{color:var(--cyan);font-size:11px;line-height:1.7;word-break:break-all}
+.enc-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:14px}
+.enc-stat{background:rgba(0,212,255,.04);border:1px solid rgba(0,212,255,.1);border-radius:6px;padding:10px;text-align:center}
+.enc-stat-val{color:var(--cyan);font-size:16px;font-weight:700}
+.enc-stat-lbl{color:var(--muted);font-size:9px;letter-spacing:.08em;margin-top:2px}
+#enc-key{margin-top:12px;background:rgba(123,47,190,.08);border:1px solid rgba(123,47,190,.3);border-radius:6px;padding:10px}
+.enc-key-label{font-size:9px;color:var(--purple);color:#c084fc;letter-spacing:.1em;margin-bottom:6px}
+#enc-key-val{color:#d8b4fe;font-size:10px;word-break:break-all;line-height:1.6}
+
+/* ── SLIDES SPECIFIC ── */
+/* S1 */
+#slide-1{flex-direction:row;padding:0;align-items:stretch;justify-content:flex-start}
+#s1-left{flex:0 0 40%;background:linear-gradient(135deg,rgba(0,212,255,.04),rgba(123,47,190,.07));border-right:1px solid rgba(0,212,255,.1);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:48px;position:relative;overflow:hidden}
+#s1-left::before{content:'';position:absolute;inset:0;background:repeating-linear-gradient(0deg,transparent,transparent 39px,rgba(0,212,255,.04) 40px),repeating-linear-gradient(90deg,transparent,transparent 39px,rgba(0,212,255,.04) 40px)}
+#s1-logo{font-family:var(--fm);font-size:clamp(72px,10vw,118px);font-weight:700;line-height:1;color:transparent;-webkit-text-stroke:2px var(--cyan);filter:drop-shadow(0 0 28px rgba(0,212,255,.6));position:relative;z-index:1}
+#s1-tag{margin-top:14px;font-family:var(--fm);font-size:11px;color:rgba(0,212,255,.4);letter-spacing:.2em;text-transform:uppercase;position:relative;z-index:1}
+#s1-right{flex:1;display:flex;flex-direction:column;justify-content:center;padding:56px 64px;gap:0}
+#s1-right h1{font-family:var(--fh);font-size:clamp(30px,4vw,54px);font-weight:700;line-height:1.1;margin-bottom:14px}
+#s1-right .sub{font-size:14px;color:var(--muted);line-height:1.75;max-width:460px;margin-bottom:24px}
+#s1-chips{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:28px}
+#s1-badges{display:flex;flex-wrap:wrap;gap:10px}
+.badge-out{font-family:var(--fm);font-size:10px;padding:5px 13px;border-radius:5px;border:1px solid rgba(255,255,255,.13);color:var(--muted)}
+.badge-dev{background:linear-gradient(90deg,rgba(0,212,255,.1),rgba(123,47,190,.1));border:1px solid rgba(0,212,255,.28);color:var(--cyan);font-size:10px;padding:5px 13px;border-radius:5px;font-family:var(--fm)}
+
+/* S2 */
+#slide-2{justify-content:flex-start;padding-top:56px}
+.grid2x2{display:grid;grid-template-columns:1fr 1fr;gap:16px;width:100%;max-width:880px}
+.ic{font-size:26px;flex-shrink:0;margin-top:2px}
+.ct{font-family:var(--fh);font-weight:600;font-size:14.5px;margin-bottom:5px}
+.cd{font-size:12.5px;color:var(--muted);line-height:1.65}
+.cd strong{color:var(--txt)}
+
+/* S3 */
+#slide-3{gap:24px}
+#s3-hero{font-size:clamp(16px,2.5vw,24px);font-weight:700;text-align:center;line-height:1.45;max-width:680px}
+#s3-hero .h{color:var(--cyan)}
+.intro{font-size:13.5px;color:var(--muted);text-align:center;max-width:640px;line-height:1.75}
+.intro strong{color:var(--cyan)}
+#s3-pillars{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;width:100%;max-width:820px}
+.pillar{background:var(--bg2);border:1px solid rgba(0,212,255,.15);border-radius:12px;padding:24px 18px;text-align:center}
+.pl{font-family:var(--fm);font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.12em;margin-bottom:8px}
+.pv{font-size:19px;font-weight:700;color:var(--cyan);margin-bottom:6px}
+.pd{font-size:12px;color:var(--muted);line-height:1.55}
+
+/* S4 */
+#slide-4{gap:28px;position:relative}
+#s4-code-bg{position:absolute;inset:0;font-family:var(--fm);font-size:10.5px;color:var(--muted);opacity:.042;overflow:hidden;line-height:1.6;padding:18px;pointer-events:none;word-break:break-all}
+#s4-cards{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;width:100%;max-width:880px;position:relative;z-index:1}
+.tech-card{background:var(--bg2);border:1px solid rgba(0,212,255,.15);border-radius:14px;padding:26px;text-align:center;transition:border-color .25s,box-shadow .25s}
+.tech-card:hover{border-color:var(--cyan);box-shadow:0 0 28px rgba(0,212,255,.15)}
+.ti{font-size:34px;margin-bottom:11px}
+.tn{font-family:var(--fh);font-weight:700;font-size:16px;color:var(--cyan);margin-bottom:7px}
+.tr{font-size:10px;font-family:var(--fm);color:var(--muted);margin-bottom:9px;text-transform:uppercase;letter-spacing:.08em}
+.td{font-size:12.5px;color:var(--muted);line-height:1.6}
+.tbadge{display:inline-block;margin-top:9px;font-family:var(--fm);font-size:10px;padding:3px 9px;border-radius:4px;background:rgba(0,255,136,.08);border:1px solid rgba(0,255,136,.28);color:var(--green)}
+
+/* S3 — Objetivo General */
+#sog-box{width:100%;max-width:780px;background:var(--bg2);border:1px solid rgba(0,212,255,.22);border-radius:16px;padding:38px 44px;text-align:center;position:relative;box-shadow:0 0 60px rgba(0,212,255,.07),inset 0 0 30px rgba(0,212,255,.03)}
+#sog-box::before{content:'OBJETIVO GENERAL';position:absolute;top:-11px;left:50%;transform:translateX(-50%);font-family:var(--fm);font-size:9px;letter-spacing:.22em;color:var(--cyan);background:var(--bg);padding:0 14px}
+#sog-text{font-family:var(--fh);font-size:clamp(15px,2vw,20px);line-height:1.75;color:var(--txt);font-weight:500}
+#sog-text em{color:var(--cyan);font-style:normal;font-weight:700}
+#sog-tags{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:28px}
+
+/* S4 — Objetivos Específicos (reutiliza .obj/.on/.ot/.od) */
+#slide-4-oe{gap:0;align-items:flex-start;max-width:800px;margin:0 auto}
+
+/* S5 — Tipo de Sistema */
+#stipo-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;width:100%;max-width:900px}
+.tipo-card{background:var(--bg2);border:1px solid rgba(0,212,255,.13);border-radius:11px;padding:18px 16px;transition:border-color .2s}
+.tipo-card:hover{border-color:rgba(0,212,255,.35)}
+.tipo-label{font-family:var(--fm);font-size:9px;color:var(--cyan);letter-spacing:.18em;text-transform:uppercase;margin-bottom:8px}
+.tipo-val{font-family:var(--fh);font-size:14px;font-weight:700;color:var(--txt);margin-bottom:5px;line-height:1.3}
+.tipo-desc{font-size:11.5px;color:var(--muted);line-height:1.5}
+.tipo-icon{font-size:22px;margin-bottom:10px}
+
+/* S8 — Objetivos existentes (antes S5) */
+#slide-8-obj{gap:0;align-items:flex-start;max-width:780px;margin:0 auto}
+.obj{display:flex;gap:18px;align-items:flex-start;padding:14px 0;border-bottom:1px solid rgba(255,255,255,.05)}
+.obj:last-child{border-bottom:none}
+.on{font-family:var(--fm);font-size:34px;font-weight:700;color:var(--cyan);opacity:.65;line-height:1;flex-shrink:0;width:46px}
+.ot{font-family:var(--fh);font-size:16px;font-weight:600;margin-bottom:3px}
+.od{font-size:12.5px;color:var(--muted);line-height:1.6}
+
+/* S6 */
+#s6-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;width:100%;max-width:880px}
+.fc{background:var(--bg2);border-radius:11px;padding:20px;border-left:4px solid}
+.fc.f{border-color:var(--green)}.fc.o{border-color:var(--cyan)}.fc.d{border-color:var(--gold)}.fc.a{border-color:var(--red)}
+.fh{font-family:var(--fh);font-size:13.5px;font-weight:700;margin-bottom:11px;display:flex;align-items:center;gap:7px}
+.fc.f .fh{color:var(--green)}.fc.o .fh{color:var(--cyan)}.fc.d .fh{color:var(--gold)}.fc.a .fh{color:var(--red)}
+.fl{list-style:none;display:flex;flex-direction:column;gap:6px}
+.fl li{font-size:12px;color:var(--muted);padding-left:13px;position:relative;line-height:1.5}
+.fl li::before{content:'›';position:absolute;left:0;color:var(--muted)}
+
+/* S7 */
+#s7-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;width:100%;max-width:840px}
+.mc{background:var(--bg2);border:1px solid rgba(0,212,255,.13);border-radius:11px;padding:18px 20px;display:flex;gap:13px;align-items:flex-start;transition:border-color .25s,box-shadow .25s}
+.mc:hover{border-color:var(--cyan);box-shadow:0 0 18px rgba(0,212,255,.1)}
+.mc:last-child{grid-column:1/-1;max-width:400px;margin:0 auto;width:100%}
+.mi{font-size:24px;flex-shrink:0}
+.mtitle{font-family:var(--fh);font-size:13.5px;font-weight:600;margin-bottom:3px}
+.mdesc{font-size:12px;color:var(--muted);line-height:1.55}
+
+/* S8 */
+#slide-8{gap:18px}
+#s8-price{font-family:var(--fm);font-size:clamp(68px,9vw,92px);font-weight:700;color:var(--gold);line-height:1;filter:drop-shadow(0 0 28px rgba(255,215,0,.35));text-align:center}
+#s8-price sup{font-size:.35em;vertical-align:super;color:var(--gold)}
+#s8-price sub{font-size:.3em;vertical-align:baseline;color:var(--muted)}
+#s8-sub{font-size:13px;color:var(--muted);text-align:center}
+#s8-cards{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;width:100%;max-width:800px}
+.s8c{background:var(--bg2);border:1px solid rgba(255,255,255,.07);border-radius:11px;padding:18px;text-align:center}
+.s8cv{font-family:var(--fm);font-size:22px;font-weight:700;color:var(--cyan);margin-bottom:3px}
+.s8cl{font-size:11.5px;color:var(--muted);line-height:1.5}
+#s8-desc{font-size:12.5px;color:var(--muted);text-align:center;max-width:600px;line-height:1.75}
+#s8-desc strong{color:var(--txt)}
+
+/* S9 */
+#slide-9{gap:22px}
+#s9-hero{text-align:center;font-size:14px;color:var(--muted)}
+#s9-hero strong{display:block;color:var(--green);font-family:var(--fm);font-size:clamp(28px,4vw,40px);margin-bottom:4px}
+#s9-tl{display:flex;flex-direction:column;width:100%;max-width:660px;position:relative}
+#s9-tl::before{content:'';position:absolute;left:21px;top:22px;bottom:22px;width:2px;background:linear-gradient(180deg,var(--cyan),rgba(0,212,255,.08))}
+.tli{display:flex;gap:18px;align-items:flex-start;padding:12px 0}
+.tldot{width:42px;height:42px;border-radius:50%;border:2px solid var(--cyan);background:var(--bg);display:flex;align-items:center;justify-content:center;font-family:var(--fm);font-size:12px;font-weight:700;color:var(--cyan);flex-shrink:0;position:relative;z-index:1;box-shadow:0 0 10px rgba(0,212,255,.2)}
+.tlw{font-family:var(--fm);font-size:10px;color:var(--cyan);text-transform:uppercase;letter-spacing:.1em;margin-bottom:1px}
+.tlt{font-weight:600;font-size:13.5px;margin-bottom:1px}
+.tld{font-size:12px;color:var(--muted)}
+
+/* S10 */
+#s10-cards{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;width:100%;max-width:840px}
+.ctac{background:var(--bg2);border:1px solid rgba(0,212,255,.15);border-radius:13px;padding:26px;text-align:center;transition:border-color .25s,box-shadow .25s}
+.ctac:hover{border-color:var(--cyan);box-shadow:0 0 22px rgba(0,212,255,.12)}
+.ctai{font-size:34px;margin-bottom:13px}
+.ctat{font-family:var(--fh);font-size:14px;font-weight:700;margin-bottom:7px;color:var(--cyan)}
+.ctad{font-size:12.5px;color:var(--muted);line-height:1.6}
+#s10-contact{background:var(--bg2);border:1px solid rgba(0,212,255,.15);border-radius:11px;padding:18px 28px;width:100%;max-width:840px}
+.contact-row{display:flex;align-items:center;gap:28px;flex-wrap:wrap;justify-content:center}
+.ci{display:flex;align-items:center;gap:9px;font-family:var(--fm);font-size:12.5px;color:var(--muted)}
+.ci .cv{color:var(--cyan)}
+
+/* S15 — GLOSARIO */
+#slide-15-glos{align-items:flex-start;padding-top:52px}
+#glos-wrap{width:100%;max-width:1060px;display:grid;grid-template-columns:1fr 1fr;gap:2px 36px;margin:0 auto}
+.ge{display:grid;grid-template-columns:148px 1fr;gap:0 10px;align-items:baseline;padding:8px 0 7px;border-bottom:1px solid rgba(0,212,255,.07)}
+.ge:last-child{border-bottom:none}
+.gt{font-family:var(--fm);font-size:10px;color:var(--cyan);font-weight:700;letter-spacing:.07em;line-height:1.55;white-space:nowrap}
+.gd{font-size:11px;color:var(--txt);opacity:.82;line-height:1.45}
+#slide-15-glos .slide-title{align-self:flex-start;margin-bottom:14px}
+
+/* S11 */
+#slide-11{text-align:center;gap:18px}
+#s11t{font-family:var(--fh);font-size:clamp(38px,6vw,70px);font-weight:700;line-height:1.1}
+#s11sub{font-size:clamp(13px,2vw,17px);color:var(--muted);letter-spacing:.07em}
+#s11sub span{color:var(--cyan);margin:0 7px}
+#s11dev{margin-top:22px;padding:13px 28px;border:1px solid rgba(0,212,255,.22);border-radius:7px;font-family:var(--fm);font-size:12px;color:var(--muted);background:rgba(0,212,255,.03)}
+#s11dev strong{color:var(--cyan)}
+
+/* ══ TEMAS ══ */
+body.t-hack{--bg:#000;--bg2:#040d00;--cyan:#00FF41;--purple:#00CC33;--green:#39FF14;--gold:#AAFF00;--red:#FF4500;--txt:#ccffcc;--muted:#1a6600}
+body.t-hack #bg-canvas{filter:hue-rotate(118deg) saturate(1.5)}
+body.t-hack #s1-left::before,body.t-hack .slide::before{background:repeating-linear-gradient(0deg,transparent,transparent 39px,rgba(0,255,65,.05) 40px),repeating-linear-gradient(90deg,transparent,transparent 39px,rgba(0,255,65,.05) 40px)}
+body.t-hack #hud-frame .hc{border-color:var(--cyan)}
+body.t-hack .glitch::before{color:#00FF41}
+body.t-hack .glitch::after{color:#005500}
+body.t-hack #progress-bar{background:linear-gradient(90deg,#00FF41,#39FF14);box-shadow:0 0 8px #00FF41}
+body.t-hack .dot.active{background:#00FF41;box-shadow:0 0 8px #00FF41}
+
+body.t-cyber{--bg:#070709;--bg2:#1c0606;--cyan:#F42C1D;--purple:#AE1918;--green:#FF6B4A;--gold:#824334;--red:#F42C1D;--txt:#f5e0dc;--muted:#9a5040}
+body.t-cyber #bg-canvas{filter:hue-rotate(175deg) saturate(3) brightness(.85)}
+body.t-cyber #vignette{background:radial-gradient(ellipse at center,transparent 45%,rgba(20,0,0,.9) 100%)}
+body.t-cyber #hud-frame .hc{border-color:#F42C1D}
+body.t-cyber .glitch::before{color:#F42C1D}
+body.t-cyber .glitch::after{color:#701C1A}
+body.t-cyber #progress-bar{background:linear-gradient(90deg,#F42C1D,#AE1918);box-shadow:0 0 10px #F42C1D}
+body.t-cyber .dot.active{background:#F42C1D;box-shadow:0 0 8px #F42C1D}
+body.t-cyber .tag{border-color:rgba(244,44,29,.4);color:#F42C1D;background:rgba(244,44,29,.07)}
+body.t-cyber .glitch-hard{text-shadow:0 0 30px #F42C1D}
+body.t-cyber .card{border-color:rgba(174,25,24,.3)}
+body.t-cyber .mystery-btn{border-color:rgba(244,44,29,.28);color:#F42C1D}
+body.t-cyber .mystery-btn:hover{background:rgba(244,44,29,.12);border-color:#F42C1D;box-shadow:0 0 16px rgba(244,44,29,.35)}
+
+/* Toggle label updated */
+.tog-lbl-hck{color:#00FF41 !important}
+.tog-lbl-cpk{color:#ff00ff !important}
+
+
+/* ── HUD FRAME CORNERS ── */
+#hud-frame{position:fixed;inset:14px;pointer-events:none;z-index:9003}
+.hc{position:absolute;width:26px;height:26px}
+.hc.tl{top:0;left:0;border-top:2px solid var(--cyan);border-left:2px solid var(--cyan)}
+.hc.tr{top:0;right:0;border-top:2px solid var(--cyan);border-right:2px solid var(--cyan)}
+.hc.bl{bottom:0;left:0;border-bottom:2px solid var(--cyan);border-left:2px solid var(--cyan)}
+.hc.br{bottom:0;right:0;border-bottom:2px solid var(--cyan);border-right:2px solid var(--cyan)}
+.hc{animation:hc-pulse 4s ease-in-out infinite;opacity:.5}
+.hc.tr{animation-delay:.9s}.hc.bl{animation-delay:1.8s}.hc.br{animation-delay:2.7s}
+@keyframes hc-pulse{0%,100%{opacity:.35}50%{opacity:.85;filter:drop-shadow(0 0 5px var(--cyan))}}
+#hud-tl{position:fixed;top:20px;left:50px;font-family:var(--fm);font-size:9px;color:rgba(0,212,255,.32);letter-spacing:.14em;pointer-events:none;z-index:9003}
+#hud-tr{position:fixed;top:20px;right:84px;font-family:var(--fm);font-size:9px;color:rgba(0,212,255,.32);letter-spacing:.14em;pointer-events:none;z-index:9003;text-align:right}
+#hud-bl{position:fixed;bottom:58px;left:50px;font-family:var(--fm);font-size:8px;color:rgba(0,212,255,.22);letter-spacing:.1em;pointer-events:none;z-index:9003}
+
+/* ── SCANNER LINE ── */
+#scanner{position:fixed;left:0;right:0;height:2px;top:0;background:linear-gradient(90deg,transparent,rgba(0,212,255,.15) 15%,rgba(0,255,136,.6) 35%,rgba(0,212,255,.9) 50%,rgba(0,255,136,.6) 65%,rgba(0,212,255,.15) 85%,transparent);box-shadow:0 0 18px rgba(0,212,255,.6),0 3px 25px rgba(0,212,255,.25);pointer-events:none;z-index:8998}
+
+/* ── TOGGLE SWITCHES ── */
+.tog-wrap{display:flex;flex-direction:column;align-items:center;gap:3px;margin-top:6px}
+.tog-lbl{font-family:var(--fm);font-size:7px;color:rgba(0,212,255,.35);letter-spacing:.12em;text-transform:uppercase}
+.tog{width:46px;height:22px;border-radius:11px;position:relative;cursor:pointer;border:1px solid rgba(0,212,255,.18);overflow:hidden;transition:border-color .3s,box-shadow .3s;flex-shrink:0}
+.tog:hover{border-color:rgba(0,212,255,.4)}
+.tog.on{border-color:rgba(0,212,255,.6);box-shadow:0 0 12px rgba(0,212,255,.28)}
+.tog .tb-off{position:absolute;inset:0;background:linear-gradient(135deg,#120827 0%,#251060 45%,#07142a 100%);transition:opacity .35s}
+.tog .tb-on{position:absolute;inset:0;background:linear-gradient(135deg,#021a0a 0%,#043d22 55%,#001828 100%);opacity:0;transition:opacity .35s}
+.tog.on .tb-off{opacity:0}
+.tog.on .tb-on{opacity:1}
+.tog .ts1{position:absolute;width:2px;height:2px;background:#d4c4ff;border-radius:50%;top:5px;left:22px;opacity:.7;transition:opacity .25s}
+.tog .ts2{position:absolute;width:1.5px;height:1.5px;background:#c0b4ff;border-radius:50%;top:11px;left:28px;opacity:.5;transition:opacity .25s}
+.tog .tm{position:absolute;right:5px;top:4px;width:7px;height:7px;border-radius:50%;background:rgba(210,190,255,.75);box-shadow:0 0 5px rgba(180,150,255,.5);transition:opacity .25s}
+.tog.on .ts1,.tog.on .ts2,.tog.on .tm{opacity:0}
+.tog .tt{position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:radial-gradient(circle at 38% 35%,#2a2a2a,#0d0d0d);border:1px solid rgba(255,255,255,.1);box-shadow:0 2px 6px rgba(0,0,0,.7),inset 0 1px 0 rgba(255,255,255,.07);transition:transform .32s cubic-bezier(.34,1.48,.64,1);z-index:10}
+.tog.on .tt{transform:translateX(24px)}
+
+/* ── RETRO SHAPES (floating geo decorations) ── */
+#geo-layer{position:fixed;inset:0;pointer-events:none;z-index:2;overflow:hidden}
+.geo-el{position:absolute;opacity:0;transition:opacity .6s}
+.geo-el.vis{opacity:1}
+@keyframes geo-spin{to{transform:rotate(360deg)}}
+@keyframes geo-spin-r{to{transform:rotate(-360deg)}}
+@keyframes geo-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-12px)}}
+@keyframes geo-pulse-g{0%,100%{opacity:.18;filter:drop-shadow(0 0 4px rgba(0,255,136,.3))}50%{opacity:.45;filter:drop-shadow(0 0 14px rgba(0,255,136,.8))}}
+@keyframes geo-pulse-c{0%,100%{opacity:.15;filter:drop-shadow(0 0 4px rgba(0,212,255,.3))}50%{opacity:.4;filter:drop-shadow(0 0 14px rgba(0,212,255,.8))}}
+
+/* ── NEON HUD DIVIDER ── */
+.nhd{display:flex;align-items:center;gap:7px;width:100%;max-width:680px;margin:2px auto;flex-shrink:0}
+.nhd-l{flex:1;height:1px}
+.nhd-l.c{background:linear-gradient(90deg,transparent,var(--cyan))}
+.nhd-l.r{background:linear-gradient(90deg,var(--cyan),transparent)}
+.nhd-l.g{background:linear-gradient(90deg,transparent,var(--green))}
+.nhd-l.gr{background:linear-gradient(90deg,var(--green),transparent)}
+.nhd-dot{width:5px;height:5px;border-radius:50%;flex-shrink:0}
+.nhd-dot.c{background:var(--cyan);box-shadow:0 0 8px var(--cyan)}
+.nhd-dot.g{background:var(--green);box-shadow:0 0 8px var(--green)}
+.nhd-sq{width:5px;height:5px;border:1px solid var(--cyan);transform:rotate(45deg);flex-shrink:0}
+.nhd-txt{font-family:var(--fm);font-size:8px;color:rgba(0,212,255,.45);letter-spacing:.15em;white-space:nowrap;flex-shrink:0}
+</style>
+</head>
+<body>
+
+<!-- VIDEO BACKGROUND -->
+<video id="bg-video" autoplay loop muted playsinline>
+  <source src="bg-video.mp4" type="video/mp4">
+</video>
+
+<!-- FX OVERLAYS -->
+<div id="scanlines"></div>
+<div id="vignette"></div>
+<div id="glitch-tear"></div>
+<div id="noise-flash"></div>
+<div id="mtx-scan"></div>
+<canvas id="bg-canvas"></canvas>
+
+<!-- HUD FRAME -->
+<div id="hud-frame">
+  <div class="hc tl"></div><div class="hc tr"></div>
+  <div class="hc bl"></div><div class="hc br"></div>
+</div>
+<div id="hud-tl">VS_SYS // MODO PRESENTACIÓN</div>
+<div id="hud-tr" id="hud-tr-clock">ENCRIPTADO AES-256 ◈ ACTIVO</div>
+<div id="hud-bl">COLEGIO EL CARMEN · 2026 · RED LOCAL</div>
+
+<!-- SCANNER -->
+<div id="scanner"></div>
+
+<!-- GEO SHAPES LAYER -->
+<div id="geo-layer">
+  <!-- Ring top-left -->
+  <svg class="geo-el" id="geo-ring" style="top:8%;left:4%;width:120px;height:120px" viewBox="0 0 120 120">
+    <g style="transform-origin:60px 60px;animation:geo-spin 18s linear infinite">
+      <circle cx="60" cy="60" r="54" fill="none" stroke="rgba(0,212,255,.25)" stroke-width="1" stroke-dasharray="8 6"/>
+      <circle cx="60" cy="60" r="40" fill="none" stroke="rgba(0,212,255,.15)" stroke-width="1" stroke-dasharray="4 8"/>
+      <circle cx="60" cy="60" r="26" fill="none" stroke="rgba(0,255,136,.2)" stroke-width="1"/>
+      <line x1="6" y1="60" x2="114" y2="60" stroke="rgba(0,212,255,.12)" stroke-width="1"/>
+      <line x1="60" y1="6" x2="60" y2="114" stroke="rgba(0,212,255,.12)" stroke-width="1"/>
+      <circle cx="60" cy="6" r="2.5" fill="rgba(0,212,255,.5)"/>
+      <circle cx="114" cy="60" r="2.5" fill="rgba(0,212,255,.5)"/>
+      <circle cx="60" cy="114" r="2.5" fill="rgba(0,212,255,.5)"/>
+      <circle cx="6" cy="60" r="2.5" fill="rgba(0,212,255,.5)"/>
+    </g>
+  </svg>
+  <!-- Penrose-style triangle bottom-left -->
+  <svg class="geo-el" id="geo-tri" style="bottom:12%;left:5%;width:90px;height:90px" viewBox="0 0 100 100">
+    <g style="animation:geo-pulse-g 3.5s ease-in-out infinite">
+      <polygon points="50,8 94,85 6,85" fill="none" stroke="rgba(0,255,136,.45)" stroke-width="1.5" stroke-linejoin="round"/>
+      <polygon points="50,22 82,78 18,78" fill="none" stroke="rgba(0,255,136,.25)" stroke-width="1"/>
+      <circle cx="50" cy="8" r="3" fill="rgba(0,255,136,.6)"/>
+      <circle cx="94" cy="85" r="3" fill="rgba(0,255,136,.6)"/>
+      <circle cx="6" cy="85" r="3" fill="rgba(0,255,136,.6)"/>
+    </g>
+  </svg>
+  <!-- Hexagon top-right area -->
+  <svg class="geo-el" id="geo-hex" style="top:10%;right:8%;width:80px;height:80px" viewBox="0 0 100 100">
+    <g style="transform-origin:50px 50px;animation:geo-spin-r 22s linear infinite">
+      <polygon points="50,5 93,27.5 93,72.5 50,95 7,72.5 7,27.5" fill="none" stroke="rgba(123,47,190,.5)" stroke-width="1.5"/>
+      <polygon points="50,18 80,34 80,66 50,82 20,66 20,34" fill="none" stroke="rgba(123,47,190,.3)" stroke-width="1"/>
+      <circle cx="50" cy="5" r="2" fill="rgba(123,47,190,.7)"/>
+      <circle cx="93" cy="27.5" r="2" fill="rgba(123,47,190,.7)"/>
+      <circle cx="93" cy="72.5" r="2" fill="rgba(123,47,190,.7)"/>
+      <circle cx="50" cy="95" r="2" fill="rgba(123,47,190,.7)"/>
+      <circle cx="7" cy="72.5" r="2" fill="rgba(123,47,190,.7)"/>
+      <circle cx="7" cy="27.5" r="2" fill="rgba(123,47,190,.7)"/>
+    </g>
+  </svg>
+  <!-- Starburst bottom-right -->
+  <svg class="geo-el" id="geo-star" style="bottom:10%;right:6%;width:70px;height:70px" viewBox="0 0 100 100">
+    <g style="transform-origin:50px 50px;animation:geo-pulse-c 4s ease-in-out infinite;animation-delay:1.2s">
+      <line x1="50" y1="5" x2="50" y2="95" stroke="rgba(0,212,255,.35)" stroke-width="1.2"/>
+      <line x1="5" y1="50" x2="95" y2="50" stroke="rgba(0,212,255,.35)" stroke-width="1.2"/>
+      <line x1="15" y1="15" x2="85" y2="85" stroke="rgba(0,212,255,.25)" stroke-width="1"/>
+      <line x1="85" y1="15" x2="15" y2="85" stroke="rgba(0,212,255,.25)" stroke-width="1"/>
+      <line x1="50" y1="5" x2="72" y2="28" stroke="rgba(0,212,255,.15)" stroke-width="1"/>
+      <line x1="72" y1="28" x2="95" y2="50" stroke="rgba(0,212,255,.15)" stroke-width="1"/>
+      <circle cx="50" cy="50" r="5" fill="none" stroke="rgba(0,212,255,.5)" stroke-width="1.5"/>
+      <circle cx="50" cy="50" r="2" fill="rgba(0,212,255,.7)"/>
+      <circle cx="50" cy="5" r="2" fill="rgba(0,212,255,.5)"/>
+      <circle cx="50" cy="95" r="2" fill="rgba(0,212,255,.5)"/>
+      <circle cx="5" cy="50" r="2" fill="rgba(0,212,255,.5)"/>
+      <circle cx="95" cy="50" r="2" fill="rgba(0,212,255,.5)"/>
+    </g>
+  </svg>
+  <!-- Small floating dots cluster (retro grid) -->
+  <svg class="geo-el" id="geo-dots" style="top:50%;right:4%;width:60px;height:100px;transform:translateY(-50%)" viewBox="0 0 60 100">
+    <g style="animation:geo-pulse-c 5s ease-in-out infinite;animation-delay:.5s">
+      <circle cx="10" cy="10" r="1.5" fill="rgba(0,212,255,.4)"/>
+      <circle cx="30" cy="10" r="1.5" fill="rgba(0,212,255,.4)"/>
+      <circle cx="50" cy="10" r="1.5" fill="rgba(0,212,255,.4)"/>
+      <circle cx="10" cy="30" r="1.5" fill="rgba(0,212,255,.3)"/>
+      <circle cx="30" cy="30" r="2.5" fill="rgba(0,212,255,.6)"/>
+      <circle cx="50" cy="30" r="1.5" fill="rgba(0,212,255,.3)"/>
+      <circle cx="10" cy="50" r="1.5" fill="rgba(0,212,255,.4)"/>
+      <circle cx="30" cy="50" r="1.5" fill="rgba(0,212,255,.4)"/>
+      <circle cx="50" cy="50" r="1.5" fill="rgba(0,212,255,.4)"/>
+      <circle cx="10" cy="70" r="1.5" fill="rgba(0,212,255,.25)"/>
+      <circle cx="30" cy="70" r="1.5" fill="rgba(0,212,255,.25)"/>
+      <circle cx="50" cy="70" r="1.5" fill="rgba(0,212,255,.25)"/>
+      <circle cx="10" cy="90" r="1.5" fill="rgba(0,212,255,.15)"/>
+      <circle cx="30" cy="90" r="1.5" fill="rgba(0,212,255,.15)"/>
+      <circle cx="50" cy="90" r="1.5" fill="rgba(0,212,255,.15)"/>
+    </g>
+  </svg>
+</div>
+
+<!-- SVG GLITCH FILTER -->
+<svg style="position:absolute;width:0;height:0">
+  <defs>
+    <filter id="rgb-split">
+      <feOffset in="SourceGraphic" dx="4" dy="0" result="r"/>
+      <feOffset in="SourceGraphic" dx="-4" dy="0" result="b"/>
+      <feBlend in="r" in2="b" mode="screen"/>
+    </filter>
+  </defs>
+</svg>
+
+<div id="progress-bar" style="width:6.67%"></div>
+
+<!-- ═══════════ SLIDES ═══════════ -->
+<div id="slides-container">
+
+<!-- SLIDE 1 -->
+<section class="slide active" id="slide-1">
+  <div id="s1-left">
+    <div id="s1-logo" class="glitch glitch-hard" data-text="VS">VS</div>
+    <div id="s1-tag">Freelance Software Dev</div>
+  </div>
+  <div id="s1-right">
+    <h1 class="glitch" data-text="Vanguard Sentinel">Vanguard Sentinel</h1>
+    <p class="sub">Sistema de gestión académica 100% offline — control de asistencia, expedientes cifrados y reportes oficiales para instituciones educativas venezolanas.</p>
+    <div id="s1-chips">
+      <span class="tag">Electron.js</span><span class="tag">React</span><span class="tag">SQLite AES-256</span><span class="tag">Node.js</span><span class="tag">API REST</span>
+    </div>
+    <div id="s1-badges">
+      <span class="badge-out">COLEGIO EL CARMEN · 2026</span>
+      <span class="badge-dev">◈ José Argenis Barboza — Desarrollador</span>
+    </div>
+  </div>
+</section>
+
+<!-- SLIDE 2 -->
+<section class="slide" id="slide-2">
+  <h2 class="slide-title">El reto actual de la <span>gestión escolar</span></h2>
+  <div class="grid2x2">
+    <div class="card" style="display:flex;gap:14px;align-items:flex-start"><div class="ic">⏱</div><div><div class="ct">Carga administrativa excesiva</div><div class="cd">Asistencia, calificaciones y reportes se gestionan en papel, consumiendo horas semanales del tiempo docente en tareas puramente burocráticas.</div></div></div>
+    <div class="card" style="display:flex;gap:14px;align-items:flex-start"><div class="ic">📡</div><div><div class="ct">Conectividad no garantizada</div><div class="cd">La mayoría de instituciones no dispone de internet estable, lo que hace inviables las plataformas educativas en la nube.</div></div></div>
+    <div class="card" style="display:flex;gap:14px;align-items:flex-start"><div class="ic">🔒</div><div><div class="ct">Datos de estudiantes vulnerables</div><div class="cd">Expedientes físicos expuestos a pérdida, deterioro o acceso no autorizado, sin protocolos de respaldo ni trazabilidad.</div></div></div>
+    <div class="card" style="display:flex;gap:14px;align-items:flex-start"><div class="ic">⚖️</div><div><div class="ct">Exigencias legales sin cumplir</div><div class="cd">LOPNNA (Art. 65, 73, 54) y LOE (Art. 56) obligan al resguardo y trazabilidad de la información académica — pocos sistemas lo garantizan.</div></div></div>
+  </div>
+</section>
+
+<!-- SLIDE 3 — OBJETIVO GENERAL -->
+<section class="slide" id="slide-3">
+  <h2 class="slide-title">Objetivo <span>general</span></h2>
+  <div id="sog-box">
+    <p id="sog-text">
+      Desarrollar e implementar un <em>sistema de escritorio para la gestión académica integral</em>
+      del Colegio El Carmen, que opere <em>100% sin internet</em>, proteja los datos de los
+      estudiantes con <em>cifrado AES-256-GCM</em> y garantice el cumplimiento de la
+      <em>LOPNNA y la LOE</em> en cada proceso administrativo del plantel.
+    </p>
+    <div id="sog-tags">
+      <span class="tag">100% Offline</span>
+      <span class="tag">AES-256-GCM</span>
+      <span class="tag">LOPNNA + LOE</span>
+      <span class="tag">42 Secciones</span>
+    </div>
+  </div>
+</section>
+
+<!-- SLIDE 4 — OBJETIVOS ESPECÍFICOS -->
+<section class="slide" id="slide-4-oe">
+  <h2 class="slide-title">Objetivos <span>específicos</span></h2>
+  <div style="width:100%;max-width:800px">
+    <div class="obj"><div class="on">01</div><div><div class="ot">Automatizar el registro de asistencia</div><div class="od">Digitalizar el control diario de las 42 secciones, eliminando planillas manuales y generando históricos por período.</div></div></div>
+    <div class="obj"><div class="on">02</div><div><div class="ot">Digitalizar y cifrar los expedientes estudiantiles</div><div class="od">Almacenar datos personales, historial académico y observaciones con cifrado AES-256-GCM y acceso por roles.</div></div></div>
+    <div class="obj"><div class="on">03</div><div><div class="ot">Generar reportes oficiales automáticamente</div><div class="od">Producir boletines, listas y estadísticas adaptadas a los formatos del MPPE con un solo clic.</div></div></div>
+    <div class="obj"><div class="on">04</div><div><div class="ot">Garantizar trazabilidad legal en cada acción</div><div class="od">Registrar en un log inmutable quién realizó cada cambio, cuándo y sobre qué dato del sistema.</div></div></div>
+    <div class="obj"><div class="on">05</div><div><div class="ot">Operar en red local sin dependencia de internet</div><div class="od">Mantener la funcionalidad completa del sistema sobre la intranet del plantel, sin servidores externos.</div></div></div>
+  </div>
+</section>
+
+<!-- SLIDE 5 — TIPO DE SISTEMA -->
+<section class="slide" id="slide-5-tipo">
+  <h2 class="slide-title">Tipo de <span>sistema</span></h2>
+  <div id="stipo-grid">
+    <div class="tipo-card">
+      <div class="tipo-icon">🗂️</div>
+      <div class="tipo-label">Clasificación</div>
+      <div class="tipo-val">Sistema de Información de Gestión</div>
+      <div class="tipo-desc">SIG / MIS — centraliza, procesa y presenta información para la toma de decisiones académicas.</div>
+    </div>
+    <div class="tipo-card">
+      <div class="tipo-icon">🖥️</div>
+      <div class="tipo-label">Arquitectura</div>
+      <div class="tipo-val">Aplicación de escritorio</div>
+      <div class="tipo-desc">Desktop App multiplataforma (Win/macOS/Linux) desarrollada con Electron.js + React.</div>
+    </div>
+    <div class="tipo-card">
+      <div class="tipo-icon">🌐</div>
+      <div class="tipo-label">Modelo de despliegue</div>
+      <div class="tipo-val">Red local interna (LAN)</div>
+      <div class="tipo-desc">Intranet del plantel — sin conectividad a internet ni dependencia de servicios en la nube.</div>
+    </div>
+    <div class="tipo-card">
+      <div class="tipo-icon">🛡️</div>
+      <div class="tipo-label">Seguridad</div>
+      <div class="tipo-val">Cifrado AES-256-GCM</div>
+      <div class="tipo-desc">Cifrado de nivel bancario aplicado a la base de datos y a cada expediente almacenado.</div>
+    </div>
+    <div class="tipo-card">
+      <div class="tipo-icon">🗄️</div>
+      <div class="tipo-label">Persistencia de datos</div>
+      <div class="tipo-val">SQLite embebido</div>
+      <div class="tipo-desc">Base de datos relacional local — sin servidor de base de datos externo, sin configuración adicional.</div>
+    </div>
+    <div class="tipo-card">
+      <div class="tipo-icon">⚙️</div>
+      <div class="tipo-label">Metodología</div>
+      <div class="tipo-val">Desarrollo iterativo por fases</div>
+      <div class="tipo-desc">Entrega incremental: instalación → datos → capacitación → pruebas → producción en 7 semanas.</div>
+    </div>
+  </div>
+</section>
+
+<!-- SLIDE 6 (antes SLIDE 3) -->
+<section class="slide" id="slide-6-sol">
+  <h2 class="slide-title">Una sola plataforma para <span>42 secciones</span></h2>
+  <p class="intro">Software de escritorio que centraliza asistencia, calificaciones, expedientes y reportes en una red local segura — sin depender de internet.</p>
+  <div id="s3-hero"><span class="h">42 secciones.</span> Un sistema. <span class="h">Cero dependencias</span> de internet.</div>
+  <div id="s3-pillars">
+    <div class="pillar"><div class="pl">Operación</div><div class="pv">100% Offline</div><div class="pd">Los datos jamás salen del colegio. Red local interna cifrada.</div></div>
+    <div class="pillar"><div class="pl">Cumplimiento legal</div><div class="pv">LOPNNA + LOE</div><div class="pd">Trazabilidad y resguardo automatizados según normativa vigente.</div></div>
+    <div class="pillar"><div class="pl">Modelo</div><div class="pv">$600 / año</div><div class="pd">Licencia anual sin costos ocultos — sin cargos por usuario, módulo ni actualización.</div></div>
+  </div>
+</section>
+
+<!-- SLIDE 4 -->
+<section class="slide" id="slide-4">
+  <div id="s4-code-bg" aria-hidden="true">const db = new Database('./school.db'); db.pragma('key = "AES256_KEY"'); const app = express(); app.use(cors()); app.use(express.json()); const mainWindow = new BrowserWindow({ webPreferences: { contextIsolation: true }}); ipcMain.handle('get-students', async () => db.prepare('SELECT * FROM students').all()); router.get('/attendance', auth, async (req,res) => { const rows = db.prepare('SELECT * FROM attendance WHERE date=?').all(req.query.date); res.json(rows); }); const cipher = crypto.createCipheriv('aes-256-gcm', key, iv); app.listen(PORT, '127.0.0.1'); electron.app.whenReady().then(createWindow); ipcMain.handle('backup', async () => { const ts = Date.now(); fs.copyFileSync(DB_PATH, `backup_${ts}.db`); return ts; });</div>
+  <h2 class="slide-title" style="position:relative;z-index:1"><span>Stack</span> tecnológico</h2>
+  <div id="s4-cards">
+    <div class="tech-card"><div class="ti">🖥️</div><div class="tn">Electron.js + React</div><div class="tr">Frontend / UI</div><div class="td">App de escritorio multiplataforma con interfaz moderna. Sin navegador ni servidor externo.</div><span class="tbadge">Desktop App</span></div>
+    <div class="tech-card"><div class="ti">🛡️</div><div class="tn">SQLite + AES-256</div><div class="tr">Base de datos local</div><div class="td">Base embebida con cifrado AES-256-GCM. Los datos nunca salen del dispositivo.</div><span class="tbadge">Cifrado total</span></div>
+    <div class="tech-card"><div class="ti">⚙️</div><div class="tn">Node.js + API REST</div><div class="tr">Backend embebido</div><div class="td">Servidor interno liviano con API REST para comunicación entre módulos en LAN.</div><span class="tbadge">Embebido</span></div>
+  </div>
+</section>
+
+<!-- SLIDE 5 -->
+<section class="slide" id="slide-5">
+  <h2 class="slide-title">¿Qué buscamos <span>lograr</span>?</h2>
+  <p class="intro" style="margin-bottom:12px">Implementar un ecosistema telemático que <strong>digitalice y proteja</strong> la gestión académica del Colegio El Carmen.</p>
+  <div class="obj"><div class="on">01</div><div><div class="ot">Digitalizar la gestión académica de las 42 secciones</div><div class="od">Centralizar asistencia, calificaciones y expedientes en un sistema único, eliminando el registro en papel.</div></div></div>
+  <div class="obj"><div class="on">02</div><div><div class="ot">Garantizar cumplimiento de LOPNNA y LOE</div><div class="od">Trazabilidad automática de cada cambio y resguardo de datos según Art. 65, 73, 54 (LOPNNA) y Art. 56 (LOE).</div></div></div>
+  <div class="obj"><div class="on">03</div><div><div class="ot">Operar sin depender de internet</div><div class="od">Sistema 100% funcional en red local interna — sin servidores externos ni conectividad permanente requerida.</div></div></div>
+  <div class="obj"><div class="on">04</div><div><div class="ot">Generar reportes oficiales en segundos</div><div class="od">Boletines, estadísticas e informes ministeriales producidos automáticamente desde los datos del sistema.</div></div></div>
+</section>
+
+<!-- SLIDE 6 -->
+<section class="slide" id="slide-6">
+  <h2 class="slide-title">Análisis <span>FODA</span></h2>
+  <div id="s6-grid">
+    <div class="fc f"><div class="fh">💪 Fortalezas</div><ul class="fl"><li>Operación 100% offline — funciona sin internet.</li><li>Cifrado AES-256-GCM: datos nunca expuestos.</li><li>Cumplimiento nativo de LOPNNA y LOE.</li></ul></div>
+    <div class="fc o"><div class="fh">🚀 Oportunidades</div><ul class="fl"><li>Alta demanda en instituciones con conectividad limitada.</li><li>Escalable a otros colegios con necesidades similares.</li><li>Posibilidad de agregar módulos (nómina, biblioteca).</li></ul></div>
+    <div class="fc d"><div class="fh">⚠️ Debilidades</div><ul class="fl"><li>Requiere servidor físico local y red LAN.</li><li>El mantenimiento del hardware es responsabilidad del plantel.</li><li>Curva de adopción inicial para el personal docente.</li></ul></div>
+    <div class="fc a"><div class="fh">🎯 Amenazas</div><ul class="fl"><li>Eventual mejora de la conectividad favorece soluciones en la nube.</li><li>Surgimiento de plataformas gratuitas subvencionadas.</li><li>Fallos de hardware local sin soporte técnico disponible.</li></ul></div>
+  </div>
+</section>
+
+<!-- SLIDE 7 -->
+<section class="slide" id="slide-7">
+  <h2 class="slide-title">Módulos del <span>sistema</span></h2>
+  <div id="s7-grid">
+    <div class="mc"><div class="mi">📋</div><div><div class="mtitle">Asistencia digital</div><div class="mdesc">Registro diario por sección con histórico, promedios y exportación a planilla oficial.</div></div></div>
+    <div class="mc"><div class="mi">🔐</div><div><div class="mtitle">Expedientes cifrados</div><div class="mdesc">Perfil completo del estudiante — datos personales, representantes, historial y notas, con cifrado AES-256.</div></div></div>
+    <div class="mc"><div class="mi">📊</div><div><div class="mtitle">Reportes oficiales</div><div class="mdesc">Boletines, listas y estadísticas generados automáticamente listos para imprimir o presentar al MPPE.</div></div></div>
+    <div class="mc"><div class="mi">👥</div><div><div class="mtitle">Gestión de roles y accesos</div><div class="mdesc">Perfiles diferenciados para directivos, docentes y administrativos con permisos independientes.</div></div></div>
+    <div class="mc"><div class="mi">🔍</div><div><div class="mtitle">Auditoría completa</div><div class="mdesc">Log inmutable de cada acción — quién hizo qué y cuándo, para trazabilidad legal ante cualquier inspección.</div></div></div>
+  </div>
+</section>
+
+<!-- SLIDE 8 -->
+<section class="slide" id="slide-8">
+  <h2 class="slide-title">Inversión en <span>desarrollo a medida</span></h2>
+  <div id="s8-price"><sup>$</sup>600<sub>/año</sub></div>
+  <div id="s8-sub">Costo total del proyecto — pago anual único</div>
+  <div id="s8-cards">
+    <div class="s8c"><div class="s8cv">$0.57</div><div class="s8cl">Por alumno / año<br><span style="font-size:10px;color:rgba(122,143,166,.55)">≈ 1 050 alumnos · 42 secciones</span></div></div>
+    <div class="s8c"><div class="s8cv" style="color:var(--green)">∞</div><div class="s8cl">Usuarios ilimitados<br><span style="font-size:10px;color:rgba(122,143,166,.55)">Sin costo por docente adicional</span></div></div>
+    <div class="s8c"><div class="s8cv" style="color:#c084fc">✓</div><div class="s8cl">Soporte primer año incluido<br><span style="font-size:10px;color:rgba(122,143,166,.55)">Instalación + capacitación + soporte</span></div></div>
+  </div>
+  <p id="s8-desc"><strong>Desarrollo a medida, instalación en sitio, capacitación</strong> del personal docente y directivo, migración de datos existentes y soporte técnico durante todo el primer año — en un único pago anual sin sorpresas.</p>
+</section>
+
+<!-- SLIDE 9 -->
+<section class="slide" id="slide-9">
+  <h2 class="slide-title">Plan de <span>despliegue</span></h2>
+  <div id="s9-hero"><strong>7 semanas</strong>Implementación completa con operación en paralelo durante la transición.</div>
+  <div id="s9-tl">
+    <div class="tli"><div class="tldot">1</div><div><div class="tlw">Sem. 1 – 2</div><div class="tlt">Instalación de servidor</div><div class="tld">Configuración del servidor local, red LAN y entorno de base de datos cifrada.</div></div></div>
+    <div class="tli"><div class="tldot">2</div><div><div class="tlw">Sem. 3 – 4</div><div class="tlt">Carga de datos iniciales</div><div class="tld">Migración e ingesta de las 42 secciones, estudiantes y estructura académica.</div></div></div>
+    <div class="tli"><div class="tldot">3</div><div><div class="tlw">Sem. 5</div><div class="tlt">Capacitación al personal</div><div class="tld">Sesiones de formación para docentes y administrativos en el uso del sistema.</div></div></div>
+    <div class="tli"><div class="tldot">4</div><div><div class="tlw">Sem. 6</div><div class="tlt">Período de pruebas</div><div class="tld">Operación paralela con acompañamiento técnico y resolución de incidencias.</div></div></div>
+    <div class="tli"><div class="tldot">5</div><div><div class="tlw">Sem. 7+</div><div class="tlt">Operación regular</div><div class="tld">Sistema en producción con soporte continuo durante el primer año.</div></div></div>
+  </div>
+</section>
+
+<!-- SLIDE 10 -->
+<section class="slide" id="slide-10">
+  <h2 class="slide-title">¿Listos para <span>transformar</span> la gestión escolar?</h2>
+  <div id="s10-cards">
+    <div class="ctac"><div class="ctai">💻</div><div class="ctat">Demo en vivo</div><div class="ctad">Recorrido guiado por todos los módulos del sistema funcionando con datos reales de prueba.</div></div>
+    <div class="ctac"><div class="ctai">📅</div><div class="ctat">Reunión directiva</div><div class="ctad">Sesión de preguntas con el equipo directivo — soporte, garantías, personalización y plan de despliegue.</div></div>
+    <div class="ctac"><div class="ctai">✍️</div><div class="ctat">Inicio del proyecto</div><div class="ctad">Firma del acuerdo y arranque inmediato del plan de 7 semanas hacia la operación completa.</div></div>
+  </div>
+  <div id="s10-contact">
+    <div class="contact-row">
+      <div class="ci"><span>📧</span><span class="cv">josebarboza34tlm@gmail.com</span></div>
+      <div class="ci"><span>💻</span><span class="cv">github.com/Josearg1429</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- SLIDE 15 — GLOSARIO -->
+<section class="slide" id="slide-15-glos">
+  <h2 class="slide-title">Glosario de <span>terminología</span></h2>
+  <div id="glos-wrap">
+    <div>
+      <div class="ge"><span class="gt">Electron.js</span><span class="gd">Framework para crear aplicaciones de escritorio usando tecnologías web: HTML, CSS y JavaScript.</span></div>
+      <div class="ge"><span class="gt">React</span><span class="gd">Librería de JavaScript para construir interfaces de usuario basadas en componentes reutilizables.</span></div>
+      <div class="ge"><span class="gt">SQLite</span><span class="gd">Base de datos relacional ligera, sin servidor, almacenada como un archivo local en el dispositivo.</span></div>
+      <div class="ge"><span class="gt">AES-256</span><span class="gd">Algoritmo de cifrado simétrico de 256 bits para proteger datos sensibles de acceso no autorizado.</span></div>
+      <div class="ge"><span class="gt">Node.js</span><span class="gd">Entorno de ejecución que permite correr JavaScript en el servidor, fuera del navegador web.</span></div>
+      <div class="ge"><span class="gt">API REST</span><span class="gd">Protocolo de comunicación entre sistemas mediante solicitudes HTTP: GET, POST, PUT y DELETE.</span></div>
+      <div class="ge"><span class="gt">Database</span><span class="gd">Sistema estructurado para almacenar, organizar y recuperar datos de forma eficiente y confiable.</span></div>
+      <div class="ge"><span class="gt">Express.js</span><span class="gd">Framework minimalista de Node.js para crear servidores web y APIs de forma rápida y sencilla.</span></div>
+      <div class="ge"><span class="gt">CORS</span><span class="gd">Política de seguridad que controla qué dominios externos pueden acceder a los recursos de una API.</span></div>
+    </div>
+    <div>
+      <div class="ge"><span class="gt">JSON</span><span class="gd">Formato de texto ligero y universal para intercambiar datos estructurados entre sistemas y aplicaciones.</span></div>
+      <div class="ge"><span class="gt">BrowserWindow</span><span class="gd">Objeto de Electron que crea y gestiona las ventanas nativas de la aplicación de escritorio.</span></div>
+      <div class="ge"><span class="gt">Context Isolation</span><span class="gd">Medida de seguridad de Electron que separa el código del navegador del acceso al sistema operativo.</span></div>
+      <div class="ge"><span class="gt">Frontend</span><span class="gd">Capa visual de la aplicación con la que interactúa directamente el usuario final en pantalla.</span></div>
+      <div class="ge"><span class="gt">Backend</span><span class="gd">Lógica del servidor que procesa, valida y gestiona los datos del sistema sin exposición directa al usuario.</span></div>
+      <div class="ge"><span class="gt">Intranet / LAN</span><span class="gd">Red local interna de una institución que opera de forma autónoma sin requerir conexión a internet.</span></div>
+      <div class="ge"><span class="gt">Cifrado</span><span class="gd">Proceso de convertir datos legibles en código ilegible que solo puede descifrar quien posee la clave.</span></div>
+      <div class="ge"><span class="gt">Logs (registro)</span><span class="gd">Historial cronológico e inmutable de las acciones realizadas en el sistema, usado para auditoría legal.</span></div>
+      <div class="ge"><span class="gt">Multiplataforma</span><span class="gd">Software diseñado para funcionar en múltiples sistemas operativos: Windows, Linux y macOS.</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- SLIDE 16 -->
+<section class="slide" id="slide-11">
+  <div id="s11t" class="glitch glitch-hard" data-text="Vanguard Sentinel">Vanguard Sentinel</div>
+  <div id="s11sub">Seguridad<span>·</span>Eficiencia<span>·</span>Cumplimiento legal</div>
+  <div id="s11dev">Desarrollado por <strong>José Argenis Barboza Barboza</strong> — Freelance Developer</div>
+</section>
+
+
+</div><!-- /slides -->
+
+<!-- ═══════════ MYSTERY CONTROL PANEL ═══════════ -->
+<div id="ctrl-panel">
+  <div id="ctrl-panel-label">// VS_CTRL //</div>
+  <button class="mystery-btn" id="btn-sys" onclick="openPanel('sys')" title="SISTEMA ACTIVO"><div class="btn-dot"></div>SYS</button>
+  <button class="mystery-btn" id="btn-db"  onclick="openPanel('db')"  title="MONITOR DB"><div class="btn-dot"></div>DB</button>
+  <button class="mystery-btn" id="btn-net" onclick="openPanel('net')" title="RED LOCAL"><div class="btn-dot"></div>NET</button>
+  <button class="mystery-btn" id="btn-log" onclick="openPanel('log')" title="AUDITORÍA"><div class="btn-dot"></div>LOG</button>
+  <button class="mystery-btn" id="btn-enc" onclick="openPanel('enc')" title="CIFRADO AES"><div class="btn-dot"></div>ENC</button>
+  <!-- TOGGLE: Verde Hacking -->
+  <div class="tog-wrap" style="margin-top:10px">
+    <div class="tog" id="tog-hck" onclick="setTheme('hack')" title="Tema Verde Hacking">
+      <div class="tb-off"></div><div class="tb-on"></div>
+      <div class="ts1"></div><div class="ts2"></div><div class="tm"></div>
+      <div class="tt"></div>
+    </div>
+    <div class="tog-lbl tog-lbl-hck">HCK</div>
+  </div>
+  <!-- TOGGLE: Cyberpunk -->
+  <div class="tog-wrap">
+    <div class="tog" id="tog-cpk" onclick="setTheme('cyber')" title="Tema Cyberpunk">
+      <div class="tb-off"></div><div class="tb-on"></div>
+      <div class="ts1"></div><div class="ts2"></div><div class="tm"></div>
+      <div class="tt"></div>
+    </div>
+    <div class="tog-lbl tog-lbl-cpk">CPK</div>
+  </div>
+</div>
+
+<!-- ═══════════ NAVIGATION ═══════════ -->
+<nav id="controls">
+  <button class="ctrl-btn" onclick="navigate(-1)">&#8592;</button>
+  <div id="dots"></div>
+  <button class="ctrl-btn" onclick="navigate(1)">&#8594;</button>
+</nav>
+<div id="counter">01 / 15</div>
+<div id="fs-hint">F5 — pantalla completa</div>
+
+<!-- ═══════════ DOT DETAIL POPUP ═══════════ -->
+<div id="dot-popup">
+  <div class="dp-head">
+    <span class="dp-num" id="dp-num">01 / 12</span>
+    <span class="dp-hd-title" id="dp-hd-title">—</span>
+    <button class="dp-close" onclick="closeDotPopup()">✕</button>
+  </div>
+  <div class="dp-body">
+    <div class="dp-subtitle" id="dp-subtitle"></div>
+    <div class="dp-tags" id="dp-tags"></div>
+    <ul class="dp-points" id="dp-points"></ul>
+    <button class="dp-goto" id="dp-goto">IR A ESTA DIAPOSITIVA &nbsp;→</button>
+  </div>
+</div>
+
+<!-- ═══════════ PANEL BACKDROP ═══════════ -->
+<div id="panel-backdrop" onclick="closeAll()"></div>
+
+<!-- ═══════════ PANEL: SYS ═══════════ -->
+<div class="panel" id="panel-sys">
+  <div class="p-head">
+    <span class="p-title">◈ VANGUARD SENTINEL v2.1.4 — CONTROL CENTRAL &nbsp;<span class="blink">█</span></span>
+    <button class="p-close" onclick="closePanel('sys')">✕</button>
+  </div>
+  <div class="p-body">
+    <div class="p-status">
+      <div class="st ok">OPERATIVO</div>
+      <div class="st ok">AES-256 ACTIVO</div>
+      <div class="st ok">RED LOCAL OK</div>
+      <div class="st info">HORA: <span id="sys-time" style="margin-left:4px">--:--:--</span></div>
+      <div class="st warn">42 SECCIONES EN LÍNEA</div>
+    </div>
+    <div id="heartbeat-wrap">
+      <svg id="heartbeat-svg" viewBox="0 0 800 40" preserveAspectRatio="none">
+        <polyline id="hb-line" points="" fill="none" stroke="#00D4FF" stroke-width="1.5"/>
+      </svg>
+    </div>
+    <table class="sys-table">
+      <thead><tr><th>SECCIÓN</th><th>DOCENTE</th><th>ASISTENCIA</th><th>%</th><th>ESTADO</th></tr></thead>
+      <tbody id="sys-tbody"></tbody>
+    </table>
+  </div>
+</div>
+
+<!-- ═══════════ PANEL: DB ═══════════ -->
+<div class="panel" id="panel-db">
+  <div class="p-head">
+    <span class="p-title">◈ MONITOR DE BASE DE DATOS — SQLite v3.42.0 &nbsp;<span class="blink">█</span></span>
+    <button class="p-close" onclick="closePanel('db')">✕</button>
+  </div>
+  <div class="p-body">
+    <div class="db-stats">
+      <div class="db-stat"><div class="db-stat-val" id="db-records">2 847</div><div class="db-stat-lbl">REGISTROS</div></div>
+      <div class="db-stat"><div class="db-stat-val">48.3 MB</div><div class="db-stat-lbl">TAMAÑO DB</div></div>
+      <div class="db-stat"><div class="db-stat-val" style="color:var(--green)">AES-256</div><div class="db-stat-lbl">CIFRADO</div></div>
+      <div class="db-stat"><div class="db-stat-val" id="db-qps">0.0</div><div class="db-stat-lbl">QUERIES/SEG</div></div>
+    </div>
+    <div id="db-terminal">
+      <div id="db-lines"></div>
+      <span class="db-cursor"></span>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════ PANEL: NET ═══════════ -->
+<div class="panel" id="panel-net">
+  <div class="p-head">
+    <span class="p-title">◈ TOPOLOGÍA DE RED LOCAL — VANGUARD LAN &nbsp;<span class="blink">█</span></span>
+    <button class="p-close" onclick="closePanel('net')">✕</button>
+  </div>
+  <div class="p-body">
+    <div id="net-svg-wrap">
+      <svg id="net-svg" viewBox="0 0 780 300"></svg>
+    </div>
+    <div class="net-stats-row">
+      <div class="net-stat"><div class="net-stat-val">2 ms</div><div class="net-stat-lbl">LATENCIA</div></div>
+      <div class="net-stat"><div class="net-stat-val" id="net-devices">14</div><div class="net-stat-lbl">DISPOSITIVOS</div></div>
+      <div class="net-stat"><div class="net-stat-val">100 Mbps</div><div class="net-stat-lbl">ANCHO DE BANDA</div></div>
+      <div class="net-stat"><div class="net-stat-val" style="color:var(--green)">SEGURA</div><div class="net-stat-lbl">RED</div></div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════ PANEL: LOG ═══════════ -->
+<div class="panel" id="panel-log">
+  <div class="p-head">
+    <span class="p-title">◈ REGISTRO DE AUDITORÍA — TIEMPO REAL &nbsp;<span class="blink">█</span></span>
+    <button class="p-close" onclick="closePanel('log')">✕</button>
+  </div>
+  <div class="p-body">
+    <div class="p-status">
+      <div class="st ok">AUDITORÍA ACTIVA</div>
+      <div class="st info">EVENTOS HOY: <span id="log-count" style="margin-left:4px">0</span></div>
+      <div class="st warn">RETENCIÓN: 365 DÍAS</div>
+    </div>
+    <div id="log-container"></div>
+  </div>
+</div>
+
+<!-- ═══════════ PANEL: ENC ═══════════ -->
+<div class="panel" id="panel-enc">
+  <div class="p-head">
+    <span class="p-title">◈ MÓDULO DE CIFRADO AES-256-GCM &nbsp;<span class="blink">█</span></span>
+    <button class="p-close" onclick="closePanel('enc')">✕</button>
+  </div>
+  <div class="p-body">
+    <div id="enc-body">
+      <div class="enc-block"><div class="enc-label">— Datos originales —</div><div id="enc-plain"></div></div>
+      <div class="enc-block"><div class="enc-label">— Datos cifrados (hex) —</div><div id="enc-cipher"></div></div>
+    </div>
+    <div id="enc-key"><div class="enc-key-label">◈ CLAVE AES-256 (256 bits)</div><div id="enc-key-val"></div></div>
+    <div class="enc-stats">
+      <div class="enc-stat"><div class="enc-stat-val">0.003 ms</div><div class="enc-stat-lbl">TIEMPO CIFRADO</div></div>
+      <div class="enc-stat"><div class="enc-stat-val">256 bits</div><div class="enc-stat-lbl">LONGITUD CLAVE</div></div>
+      <div class="enc-stat"><div class="enc-stat-val" style="color:var(--green)">GCM</div><div class="enc-stat-lbl">MODO</div></div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ─────────────────────────────────────────
+//  SLIDE NAVIGATION
+// ─────────────────────────────────────────
+const TOTAL = 15;
+let current = 0, mtxRunning = false;
+const slides = document.querySelectorAll('.slide');
+const dotsEl = document.getElementById('dots');
+const counter = document.getElementById('counter');
+const progress = document.getElementById('progress-bar');
+
+// ─────────────────────────────────────────
+//  SLIDE DETAIL DATA
+// ─────────────────────────────────────────
+const SLIDE_DETAILS = [
+  { title:'VANGUARD SENTINEL', subtitle:'Gestión académica 100% offline para instituciones venezolanas',
+    tags:['OVERVIEW','OFFLINE','AES-256'],
+    points:['Aplicación de escritorio que centraliza asistencia, expedientes y reportes sin depender de internet',
+      'Diseñado para las 42 secciones del Colegio El Carmen — escalable a cualquier institución',
+      'Cifrado AES-256-GCM: ningún dato del plantel sale del dispositivo local',
+      'Cumplimiento nativo de LOPNNA + LOE integrado en cada flujo de trabajo',
+      'Stack: Electron.js · React · SQLite · Node.js · API REST interna'] },
+
+  { title:'EL RETO ACTUAL', subtitle:'Cuatro problemas reales de la gestión escolar venezolana',
+    tags:['DIAGNÓSTICO','CONTEXTO','PROBLEMA'],
+    points:['Horas semanales perdidas en planillas, listas y registros manuales que podrían automatizarse',
+      'Falta de conectividad estable hace inviables las plataformas en la nube para la mayoría de planteles',
+      'Expedientes físicos sin respaldo ni control — vulnerables a pérdida, deterioro y acceso indebido',
+      'LOPNNA y LOE exigen trazabilidad y resguardo que los sistemas actuales no garantizan'] },
+
+  { title:'OBJETIVO GENERAL', subtitle:'Desarrollar un sistema de gestión académica integral 100% offline',
+    tags:['OBJETIVO','AES-256','LOPNNA'],
+    points:['Desarrollar e implementar un sistema de escritorio para la gestión académica integral del Colegio El Carmen',
+      'Opera 100% sin internet — funcional en red local sin dependencia de servicios externos',
+      'Cifrado AES-256-GCM protege todos los datos del estudiante almacenados en el sistema',
+      'Cumplimiento nativo de LOPNNA y LOE en cada proceso administrativo del plantel'] },
+
+  { title:'OBJETIVOS ESPECÍFICOS', subtitle:'Cinco metas concretas del sistema',
+    tags:['OBJETIVOS','METAS','SISTEMA'],
+    points:['Automatizar el registro de asistencia de las 42 secciones eliminando planillas manuales',
+      'Digitalizar y cifrar los expedientes estudiantiles con acceso controlado por roles',
+      'Generar reportes oficiales automáticamente en los formatos del MPPE con un solo clic',
+      'Garantizar trazabilidad legal con un log inmutable de cada acción sobre los datos',
+      'Operar en red local sin dependencia de internet ni de servidores externos'] },
+
+  { title:'TIPO DE SISTEMA', subtitle:'Sistema de Información de Gestión — Desktop · LAN · AES-256',
+    tags:['ARQUITECTURA','SIG','LAN'],
+    points:['Clasificación: Sistema de Información de Gestión (SIG/MIS) — centraliza y procesa información académica',
+      'Arquitectura: aplicación de escritorio multiplataforma (Win/macOS/Linux) con Electron.js + React',
+      'Despliegue: red local interna (LAN) del plantel — sin conectividad a internet',
+      'Seguridad: cifrado AES-256-GCM en base de datos y cada expediente almacenado',
+      'Persistencia: SQLite embebido — sin servidor de base de datos externo ni configuración adicional'] },
+
+  { title:'UNA SOLA PLATAFORMA', subtitle:'Solución integral para 42 secciones sin internet',
+    tags:['SOLUCIÓN','42 SECCIONES','OFFLINE'],
+    points:['100% offline: instalación local, funciona en cualquier PC sin conexión a internet',
+      'Cumplimiento de LOPNNA + LOE diseñado dentro de cada módulo del sistema',
+      '$600/año: costo fijo sin cobros adicionales por usuario, módulo ni actualización',
+      'Todos los módulos integrados: asistencia, expedientes, reportes y auditoría'] },
+
+  { title:'STACK TECNOLÓGICO', subtitle:'Tecnologías para máximo rendimiento offline',
+    tags:['TÉCNICO','ARQUITECTURA','STACK'],
+    points:['Electron.js + React — app de escritorio multiplataforma sin navegador externo ni servidor remoto',
+      'SQLite + AES-256-GCM — base de datos embebida con cifrado total; cero dependencia de la nube',
+      'Node.js + API REST interna — comunicación segura entre módulos a través de la red local del plantel'] },
+
+  { title:'¿QUÉ BUSCAMOS LOGRAR?', subtitle:'Cuatro objetivos concretos del sistema',
+    tags:['OBJETIVOS','METAS','IMPACTO'],
+    points:['Digitalizar la gestión de las 42 secciones eliminando el registro en papel',
+      'Cumplimiento automático de LOPNNA y LOE con trazabilidad ante cualquier inspección',
+      'Operar sin internet: 100% funcional en red local sin servidores externos',
+      'Reportes oficiales generados en segundos desde los datos ya registrados'] },
+
+  { title:'ANÁLISIS FODA', subtitle:'Diagnóstico estratégico del proyecto',
+    tags:['FODA','ESTRATEGIA','ANÁLISIS'],
+    points:['Fortalezas: offline, cifrado AES-256, cumplimiento legal nativo, precio accesible',
+      'Oportunidades: alta demanda en planteles sin conectividad, escalabilidad a otras instituciones',
+      'Debilidades: requiere servidor físico local y red LAN propios del plantel',
+      'Amenazas: mejora eventual del internet y posibles plataformas gratuitas subvencionadas'] },
+
+  { title:'MÓDULOS DEL SISTEMA', subtitle:'Cinco módulos, una sola plataforma',
+    tags:['MÓDULOS','FUNCIONES','SISTEMA'],
+    points:['Asistencia — registro diario con histórico, promedios y exportación a planilla oficial',
+      'Expedientes — perfil completo del estudiante cifrado con AES-256: datos, historial y observaciones',
+      'Reportes — boletines, listas y estadísticas institucionales generados automáticamente',
+      'Roles y accesos — perfiles diferenciados para directivos, docentes y administrativos',
+      'Auditoría — log inmutable de cada acción para trazabilidad legal ante el MPPE'] },
+
+  { title:'INVERSIÓN', subtitle:'$600/año — todo incluido, sin costos ocultos',
+    tags:['PRECIOS','ROI','LICENCIA'],
+    points:['$600/año para la institución completa — sin límite de usuarios ni de secciones',
+      '$0.57 por alumno al año considerando ≈1 050 estudiantes en 42 secciones',
+      'Incluye: desarrollo a medida, instalación, migración de datos, capacitación y soporte el primer año',
+      'Sin sorpresas: sin cargos por actualizaciones, módulos adicionales ni servidores externos'] },
+
+  { title:'PLAN DE DESPLIEGUE', subtitle:'Operación completa en 7 semanas',
+    tags:['DESPLIEGUE','CRONOGRAMA','7 SEMANAS'],
+    points:['Sem. 1-2 — Instalación: servidor local, red LAN y base de datos cifrada configurados',
+      'Sem. 3-4 — Carga de datos: 42 secciones, matrícula y estructura académica migradas',
+      'Sem. 5 — Capacitación: talleres diferenciados para docentes y personal administrativo',
+      'Sem. 6 — Pruebas: operación paralela con acompañamiento técnico en tiempo real',
+      'Sem. 7+ — Producción: sistema en operación regular con soporte continuo el primer año'] },
+
+  { title:'¿LISTOS PARA EMPEZAR?', subtitle:'Tres pasos para arrancar el proyecto',
+    tags:['CTA','CONTACTO','SIGUIENTE'],
+    points:['Demo en vivo: recorrido guiado por todos los módulos con datos reales de prueba',
+      'Reunión directiva: sesión de preguntas sobre soporte, garantías y plan de despliegue',
+      'Inicio del proyecto: firma del acuerdo y arranque inmediato del plan de 7 semanas',
+      'Contacto: josebarboza34tlm@gmail.com · GitHub: github.com/Josearg1429'] },
+
+  { title:'GLOSARIO', subtitle:'18 términos clave del stack tecnológico del sistema',
+    tags:['GLOSARIO','TERMINOLOGÍA','STACK'],
+    points:['Electron.js, React, Node.js, Express.js — stack de desarrollo de escritorio',
+      'SQLite, AES-256, JSON — persistencia de datos y seguridad',
+      'API REST, CORS, BrowserWindow, Context Isolation — comunicación y seguridad',
+      'Frontend, Backend, Intranet/LAN, Cifrado, Logs, Multiplataforma — conceptos clave'] },
+
+  { title:'VANGUARD SENTINEL', subtitle:'Seguridad · Eficiencia · Cumplimiento legal',
+    tags:['CIERRE','GRACIAS','2026'],
+    points:['La gestión escolar eficiente no debería depender de una conexión a internet',
+      'Diseñado desde Venezuela, para la realidad de las instituciones venezolanas',
+      'Datos cifrados, código auditado, cero dependencia de infraestructura externa',
+      'Gracias por su atención — las preguntas son bienvenidas'] },
+
+];
+
+// ─────────────────────────────────────────
+//  DOT POPUP
+// ─────────────────────────────────────────
+let dotPopupTarget = -1;
+const dotPopupEl = document.getElementById('dot-popup');
+
+function openDotPopup(idx) {
+  const d = SLIDE_DETAILS[idx];
+  if (!d) return;
+  dotPopupTarget = idx;
+  document.getElementById('dp-num').textContent = String(idx+1).padStart(2,'0') + ' / ' + String(TOTAL).padStart(2,'0');
+  document.getElementById('dp-hd-title').textContent = d.title;
+  document.getElementById('dp-subtitle').textContent = d.subtitle;
+  document.getElementById('dp-tags').innerHTML = d.tags.map(t=>`<span class="dp-tag">${t}</span>`).join('');
+  document.getElementById('dp-points').innerHTML = d.points.map(p=>`<li>${p}</li>`).join('');
+  document.getElementById('dp-goto').onclick = () => { closeDotPopup(); goTo(idx); };
+  dotPopupEl.classList.add('open');
+}
+function closeDotPopup() {
+  dotPopupEl.classList.remove('open');
+  dotPopupTarget = -1;
+}
+document.addEventListener('click', e => {
+  if (dotPopupEl.classList.contains('open') &&
+      !dotPopupEl.contains(e.target) &&
+      !e.target.classList.contains('dot')) {
+    closeDotPopup();
+  }
+});
+
+// ─────────────────────────────────────────
+//  DOTS (con label de hover)
+// ─────────────────────────────────────────
+for(let i=0;i<TOTAL;i++){
+  const d=document.createElement('div');
+  d.className='dot'+(i===0?' active':'');
+  // Tooltip label on hover
+  const lbl=document.createElement('span');
+  lbl.className='dot-lbl';
+  lbl.textContent=String(i+1).padStart(2,'0')+' '+SLIDE_DETAILS[i].title;
+  d.appendChild(lbl);
+  d.onclick=()=>{
+    if(dotPopupTarget===i){ closeDotPopup(); return; }
+    openDotPopup(i);
+  };
+  dotsEl.appendChild(d);
+}
+
+function goTo(n,dir){
+  if(n<0||n>=TOTAL||n===current||mtxRunning)return;
+  const d=dir!==undefined?dir:(n>current?1:-1);
+  mtxTransition(d,()=>{
+    slides[current].classList.remove('active');
+    const exitCls=d>=0?'exit-up':'exit-down';
+    slides[current].classList.add(exitCls);
+    setTimeout(()=>slides[current].classList.remove(exitCls),400);
+    current=n;
+    slides[current].classList.add('active');
+    document.querySelectorAll('.dot').forEach((dot,i)=>dot.classList.toggle('active',i===current));
+    counter.textContent=String(current+1).padStart(2,'0')+' / '+String(TOTAL).padStart(2,'0');
+    progress.style.width=((current+1)/TOTAL*100)+'%';
+  });
+}
+function navigate(dir){goTo(current+dir,dir);}
+
+// ─────────────────────────────────────────
+//  KEYBOARD
+// ─────────────────────────────────────────
+document.addEventListener('keydown',e=>{
+  if(e.key==='F5'){e.preventDefault();toggleFS();return;}
+  if(e.key==='Escape'){closeAll();closeDotPopup();return;}
+  if(document.querySelector('.panel.open')) return;
+  if(e.key==='ArrowRight'||e.key==='ArrowDown') navigate(1);
+  else if(e.key==='ArrowLeft'||e.key==='ArrowUp') navigate(-1);
+});
+
+function toggleFS(){
+  if(!document.fullscreenElement) document.documentElement.requestFullscreen().catch(()=>{});
+  else document.exitFullscreen().catch(()=>{});
+}
+
+// ─────────────────────────────────────────
+//  PANEL SYSTEM
+// ─────────────────────────────────────────
+let activePanel=null;
+const backdrop=document.getElementById('panel-backdrop');
+
+function openPanel(id){
+  if(activePanel) closePanel(activePanel,false);
+  activePanel=id;
+  document.getElementById('panel-'+id).classList.add('open');
+  backdrop.classList.add('open');
+  document.getElementById('btn-'+id).classList.add('lit');
+  startPanelAnim(id);
+}
+function closePanel(id,clearActive=true){
+  document.getElementById('panel-'+id).classList.remove('open');
+  document.getElementById('btn-'+id).classList.remove('lit');
+  stopPanelAnim(id);
+  if(clearActive){backdrop.classList.remove('open');activePanel=null;}
+}
+function closeAll(){if(activePanel)closePanel(activePanel);}
+
+// ─────────────────────────────────────────
+//  CANVAS PARTICLES
+// ─────────────────────────────────────────
+const canvas=document.getElementById('bg-canvas');
+const ctx=canvas.getContext('2d');
+let particles=[],animId;
+
+function initCanvas(){
+  canvas.width=window.innerWidth; canvas.height=window.innerHeight;
+  particles=[];
+  const n=Math.floor(canvas.width*canvas.height/10000);
+  for(let i=0;i<n;i++) particles.push({x:Math.random()*canvas.width,y:Math.random()*canvas.height,vx:(Math.random()-.5)*.35,vy:(Math.random()-.5)*.35,r:Math.random()*1.6+.4});
+}
+function drawCanvas(){
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  particles.forEach(p=>{
+    p.x+=p.vx; p.y+=p.vy;
+    if(p.x<0)p.x=canvas.width; if(p.x>canvas.width)p.x=0;
+    if(p.y<0)p.y=canvas.height; if(p.y>canvas.height)p.y=0;
+    ctx.beginPath(); ctx.arc(p.x,p.y,p.r,0,Math.PI*2);
+    ctx.fillStyle='rgba(0,212,255,.55)'; ctx.fill();
+  });
+  for(let i=0;i<particles.length;i++) for(let j=i+1;j<particles.length;j++){
+    const dx=particles[i].x-particles[j].x, dy=particles[i].y-particles[j].y, d=Math.sqrt(dx*dx+dy*dy);
+    if(d<110){ctx.beginPath();ctx.moveTo(particles[i].x,particles[i].y);ctx.lineTo(particles[j].x,particles[j].y);ctx.strokeStyle=`rgba(0,212,255,${(1-d/110)*.18})`;ctx.lineWidth=.55;ctx.stroke();}
+  }
+  animId=requestAnimationFrame(drawCanvas);
+}
+window.addEventListener('resize',()=>{cancelAnimationFrame(animId);initCanvas();drawCanvas();});
+initCanvas(); drawCanvas();
+
+// ─────────────────────────────────────────
+//  MATRIX RAIN TRANSITION ENGINE
+// ─────────────────────────────────────────
+const MTX_CHARS='アイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホ012389ABCDEFabcdef█▓▒░◆◇▲△∑∇∂Ω∞≡';
+const mtxCv=document.createElement('canvas');
+Object.assign(mtxCv.style,{position:'fixed',inset:'0',width:'100%',height:'100%',
+  zIndex:'9400',pointerEvents:'none',opacity:'0',transition:'opacity .12s'});
+document.body.appendChild(mtxCv);
+const mtxCx=mtxCv.getContext('2d');
+let mtxDrops=[],mtxSpeeds=[],mtxRaf=null,mtxBurst=false;
+
+function mtxResize(){
+  mtxCv.width=innerWidth; mtxCv.height=innerHeight;
+  const cols=Math.floor(innerWidth/14);
+  mtxDrops=Array.from({length:cols},()=>Math.floor(Math.random()*-80));
+  mtxSpeeds=Array.from({length:cols},()=>0.5+Math.random()*1.6);
+}
+mtxResize();
+window.addEventListener('resize',mtxResize);
+
+function mtxPalette(){
+  if(document.body.classList.contains('t-cyber'))
+    return['rgba(255,220,215,.99)','rgba(244,44,29,.88)','rgba(174,25,24,.52)','rgba(112,28,26,.22)'];
+  if(document.body.classList.contains('t-hack'))
+    return['rgba(200,255,215,.99)','rgba(0,255,136,.88)','rgba(0,200,100,.52)','rgba(0,140,70,.22)'];
+  return['rgba(210,245,255,.99)','rgba(0,212,255,.88)','rgba(0,150,200,.52)','rgba(0,100,160,.22)'];
+}
+
+function mtxFrame(){
+  const[lc,c1,c2,c3]=mtxPalette();
+  const fade=mtxBurst?'rgba(5,11,24,.12)':'rgba(5,11,24,.26)';
+  mtxCx.fillStyle=fade;
+  mtxCx.fillRect(0,0,mtxCv.width,mtxCv.height);
+  const fsize=mtxBurst?14:13;
+  mtxCx.font=`bold ${fsize}px "JetBrains Mono",monospace`;
+  const ch=()=>MTX_CHARS[Math.floor(Math.random()*MTX_CHARS.length)];
+  const smult=mtxBurst?2.6:1.0;
+  mtxDrops.forEach((y,i)=>{
+    const x=i*14;
+    // leading char with glow-like double draw
+    mtxCx.globalAlpha=1;
+    mtxCx.fillStyle=lc; mtxCx.fillText(ch(),x,y*14);
+    mtxCx.globalAlpha=.55;
+    mtxCx.fillStyle=lc; mtxCx.fillText(ch(),x+.5,y*14+.5);
+    mtxCx.globalAlpha=1;
+    mtxCx.fillStyle=c1; mtxCx.fillText(ch(),x,(y-1)*14);
+    mtxCx.fillStyle=c2; mtxCx.fillText(ch(),x,(y-2)*14);
+    mtxCx.fillStyle=c3; mtxCx.fillText(ch(),x,(y-3)*14);
+    if(y*14>mtxCv.height&&Math.random()>.97) mtxDrops[i]=Math.floor(Math.random()*-20);
+    mtxDrops[i]+=(mtxSpeeds[i]||1)*smult;
+  });
+  if(mtxRunning) mtxRaf=requestAnimationFrame(mtxFrame);
+}
+
+const mtxScanEl=document.getElementById('mtx-scan');
+
+function sweepScan(dir){
+  mtxScanEl.style.transition='none';
+  mtxScanEl.style.opacity='1';
+  if(dir>=0){ mtxScanEl.style.top='-70px'; }
+  else       { mtxScanEl.style.top='100vh'; }
+  mtxScanEl.offsetHeight;
+  const dest=dir>=0?'105vh':'-70px';
+  mtxScanEl.style.transition='top .35s cubic-bezier(.4,0,.55,1)';
+  mtxScanEl.style.top=dest;
+  setTimeout(()=>{mtxScanEl.style.opacity='0';},320);
+}
+
+function mtxTransition(dir,cb){
+  mtxRunning=true;
+  mtxBurst=true;
+  mtxCx.clearRect(0,0,mtxCv.width,mtxCv.height);
+  mtxResize();
+  mtxCv.style.transition='opacity .09s';
+  mtxCv.style.opacity='.94';
+  mtxRaf=requestAnimationFrame(mtxFrame);
+  sweepScan(dir);
+  // multi-tear glitch burst at peak
+  setTimeout(()=>{
+    for(let k=0;k<3;k++){
+      setTimeout(()=>{
+        tear.style.top=(4+Math.random()*88)+'%';
+        tear.style.height=(1+Math.random()*2.5)+'px';
+        tear.style.background=`linear-gradient(90deg,transparent,rgba(0,212,255,${.55+Math.random()*.45}),rgba(255,30,80,.45),transparent)`;
+        tear.style.opacity='1';
+        setTimeout(()=>tear.style.opacity='0',55);
+      },k*55);
+    }
+    cb(); // swap slide
+  },200);
+  // fade out rain
+  setTimeout(()=>{
+    mtxBurst=false;
+    mtxCv.style.transition='opacity .44s ease';
+    mtxCv.style.opacity='0';
+    setTimeout(()=>{
+      mtxRunning=false;
+      cancelAnimationFrame(mtxRaf);
+      mtxCx.clearRect(0,0,mtxCv.width,mtxCv.height);
+    },440);
+  },360);
+}
+
+// ─────────────────────────────────────────
+//  GLITCH SCHEDULER (cybernetic lag)
+// ─────────────────────────────────────────
+const tear=document.getElementById('glitch-tear');
+const nflash=document.getElementById('noise-flash');
+let glitchEnabled=true;
+
+function triggerGlitch(){
+  if(!glitchEnabled){scheduleGlitch();return;}
+  const r=Math.random();
+  if(r<.35){
+    // light: color shift
+    document.body.style.filter='hue-rotate(25deg) saturate(2.2)';
+    setTimeout(()=>{document.body.style.filter='hue-rotate(-10deg)';setTimeout(()=>document.body.style.filter='',60);},90);
+  } else if(r<.65){
+    // medium: horizontal tear
+    tear.style.top=(8+Math.random()*80)+'%';
+    tear.style.background=`linear-gradient(90deg,transparent,rgba(0,212,255,${.5+Math.random()*.5}),rgba(255,0,100,.5),transparent)`;
+    tear.style.opacity='1';
+    setTimeout(()=>tear.style.opacity='0',130);
+  } else {
+    // heavy: RGB split + tear + noise flash
+    document.body.style.filter='hue-rotate(80deg) saturate(3) contrast(1.1)';
+    tear.style.top=(10+Math.random()*70)+'%';
+    tear.style.background='linear-gradient(90deg,transparent,rgba(0,212,255,.9),rgba(255,0,150,.7),transparent)';
+    tear.style.opacity='1';
+    nflash.style.opacity='.6';
+    setTimeout(()=>{
+      document.body.style.filter='hue-rotate(-20deg)';
+      tear.style.opacity='0';
+      nflash.style.opacity='0';
+      setTimeout(()=>document.body.style.filter='',80);
+    },110);
+  }
+  scheduleGlitch();
+}
+function scheduleGlitch(){setTimeout(triggerGlitch,4000+Math.random()*9000);}
+scheduleGlitch();
+
+// ─────────────────────────────────────────
+//  PANEL ANIMATIONS
+// ─────────────────────────────────────────
+let panelTimers={};
+function stopPanelAnim(id){
+  if(panelTimers[id]){clearInterval(panelTimers[id]);delete panelTimers[id];}
+  if(panelTimers[id+'_extra']){clearInterval(panelTimers[id+'_extra']);delete panelTimers[id+'_extra'];}
+}
+function startPanelAnim(id){
+  stopPanelAnim(id);
+  if(id==='sys') initSys();
+  else if(id==='db') initDB();
+  else if(id==='net') initNet();
+  else if(id==='log') initLog();
+  else if(id==='enc') initEnc();
+}
+
+// ── SYS PANEL ──
+const sysData=[
+  {sec:'1-A',doc:'Pérez M.',n:28,att:96},{sec:'1-B',doc:'García L.',n:30,att:90},
+  {sec:'2-A',doc:'Rodríguez J.',n:27,att:85},{sec:'2-B',doc:'López C.',n:29,att:100},
+  {sec:'3-A',doc:'Martínez E.',n:31,att:77},{sec:'3-B',doc:'Hernández R.',n:28,att:93},
+  {sec:'4-A',doc:'González P.',n:26,att:88},{sec:'4-B',doc:'Torres A.',n:30,att:97},
+];
+let hbPoints=[];
+
+function initSys(){
+  // clock
+  function tick(){
+    const now=new Date();
+    const t=now.toTimeString().slice(0,8);
+    const el=document.getElementById('sys-time');
+    if(el) el.textContent=t;
+  }
+  tick(); panelTimers['sys']=setInterval(tick,1000);
+  // table
+  renderSysTable();
+  panelTimers['sys_extra']=setInterval(()=>{
+    sysData.forEach(r=>{r.att=Math.max(60,Math.min(100,r.att+(Math.random()-.48)*2));});
+    renderSysTable();
+  },2500);
+  // heartbeat
+  hbPoints=Array(120).fill(20);
+  animHB();
+}
+function renderSysTable(){
+  const tb=document.getElementById('sys-tbody');
+  if(!tb) return;
+  tb.innerHTML=sysData.map(r=>`
+    <tr>
+      <td><span style="color:var(--cyan);font-family:var(--fm)">${r.sec}</span></td>
+      <td>${r.doc}</td>
+      <td><div class="pct-bar"><div class="pct-fill" style="width:${r.att}%"></div></div></td>
+      <td style="font-family:var(--fm);color:${r.att>=90?'var(--green)':r.att>=75?'var(--gold)':'var(--red)'}">${r.att.toFixed(0)}%</td>
+      <td>${r.att>=90?'<span class="badge-ok">NORMAL</span>':'<span class="badge-warn">SEGUIMIENTO</span>'}</td>
+    </tr>`).join('');
+}
+function animHB(){
+  const svg=document.getElementById('heartbeat-svg');
+  if(!svg){return;}
+  hbPoints.shift();
+  const v=Math.random();
+  let y;
+  if(v<.05){ y=2+Math.random()*4; }
+  else if(v<.12){ y=35+Math.random()*5; }
+  else if(v<.18){ y=2+Math.random()*3; }
+  else { y=18+Math.sin(Date.now()/400)*4+Math.random()*2; }
+  hbPoints.push(y);
+  const w=800,h=40;
+  const pts=hbPoints.map((p,i)=>`${(i/119)*w},${p}`).join(' ');
+  const line=document.getElementById('hb-line');
+  if(line) line.setAttribute('points',pts);
+  if(document.getElementById('panel-sys').classList.contains('open')) requestAnimationFrame(animHB);
+}
+
+// ── DB PANEL ──
+const dbQueries=[
+  {sql:"SELECT COUNT(*) FROM estudiantes WHERE activo=1;",res:"→ COUNT: 1 024 registros (0.001s)"},
+  {sql:"INSERT INTO asistencia (alumno_id,fecha,estado) VALUES (847,'2026-05-22','P');",res:"→ 1 fila insertada (0.002s)"},
+  {sql:"SELECT s.nombre, COUNT(a.id) pres FROM estudiantes s JOIN asistencia a ON s.id=a.alumno_id WHERE a.estado='P' GROUP BY s.seccion;",res:"→ 42 filas devueltas (0.008s)"},
+  {sql:"UPDATE calificaciones SET nota=18.5 WHERE alumno_id=312 AND materia='MAT';",res:"→ 1 fila actualizada (0.001s)"},
+  {sql:"SELECT * FROM audit_log WHERE usuario='admin' ORDER BY ts DESC LIMIT 20;",res:"→ 20 filas devueltas (0.003s)"},
+  {sql:"PRAGMA integrity_check;",res:"→ ok (0.021s)"},
+  {sql:"SELECT cipher_version();",res:"→ SQLCipher 4.5.1 community (AES-256-CBC)"},
+];
+let dbQidx=0;
+
+function initDB(){
+  document.getElementById('db-lines').innerHTML='';
+  typeNextQuery();
+  panelTimers['db_extra']=setInterval(()=>{
+    const el=document.getElementById('db-qps');
+    if(el) el.textContent=(Math.random()*3.5+.5).toFixed(1);
+    const rec=document.getElementById('db-records');
+    if(rec) rec.textContent=(2847+Math.floor(Math.random()*3)).toLocaleString();
+  },1800);
+}
+function typeNextQuery(){
+  if(!document.getElementById('panel-db').classList.contains('open')) return;
+  const q=dbQueries[dbQidx%dbQueries.length]; dbQidx++;
+  const container=document.getElementById('db-lines');
+  if(!container) return;
+  const line=document.createElement('div');
+  line.style.marginBottom='4px';
+  container.appendChild(line);
+  let i=0;
+  const full=`<span class="db-prompt">sqlite&gt; </span><span class="db-sql"></span>`;
+  line.innerHTML=full;
+  const sqlEl=line.querySelector('.db-sql');
+  function typeChar(){
+    if(!document.getElementById('panel-db').classList.contains('open')) return;
+    if(i<q.sql.length){sqlEl.textContent+=q.sql[i++];setTimeout(typeChar,22+Math.random()*18);}
+    else{
+      setTimeout(()=>{
+        const res=document.createElement('div');
+        res.innerHTML=`<span class="db-result">${q.res}</span>`;
+        res.style.marginBottom='10px';
+        container.appendChild(res);
+        container.scrollTop=container.scrollHeight;
+        const t=document.getElementById('db-terminal');
+        if(t&&t.scrollHeight>t.clientHeight+20){
+          const lines=container.querySelectorAll('div');
+          if(lines.length>16) lines[0].remove();
+        }
+        panelTimers['db']=setTimeout(typeNextQuery,700+Math.random()*800);
+      },300);
+    }
+  }
+  typeChar();
+}
+
+// ── NET PANEL ──
+const netNodes=[
+  {id:'srv',x:390,y:150,label:'SERVIDOR',sub:'192.168.1.1',r:22,color:'#00D4FF'},
+  {id:'pc1',x:100,y:60, label:'DIRECCIÓN',sub:'.1.10',r:14,color:'#7B2FBE'},
+  {id:'pc2',x:680,y:60, label:'COORD',sub:'.1.11',r:14,color:'#7B2FBE'},
+  {id:'au1',x:80, y:220,label:'AULA 1-A',sub:'.1.20',r:13,color:'#00FF88'},
+  {id:'au2',x:210,y:260,label:'AULA 1-B',sub:'.1.21',r:13,color:'#00FF88'},
+  {id:'au3',x:350,y:280,label:'AULA 2-A',sub:'.1.22',r:13,color:'#00FF88'},
+  {id:'au4',x:490,y:260,label:'AULA 2-B',sub:'.1.23',r:13,color:'#00FF88'},
+  {id:'au5',x:620,y:220,label:'AULA 3-A',sub:'.1.24',r:13,color:'#00FF88'},
+  {id:'au6',x:700,y:220,label:'AULA 3-B',sub:'.1.25',r:13,color:'#00FF88'},
+];
+const netEdges=['srv-pc1','srv-pc2','srv-au1','srv-au2','srv-au3','srv-au4','srv-au5','srv-au6'];
+let netPackets=[];
+
+function initNet(){
+  const svg=document.getElementById('net-svg');
+  if(!svg) return;
+  svg.innerHTML='';
+  // edges
+  const edgeGroup=document.createElementNS('http://www.w3.org/2000/svg','g');
+  netEdges.forEach(e=>{
+    const [a,b]=e.split('-');
+    const na=netNodes.find(n=>n.id===a), nb=netNodes.find(n=>n.id===b);
+    const line=document.createElementNS('http://www.w3.org/2000/svg','line');
+    line.setAttribute('x1',na.x);line.setAttribute('y1',na.y);
+    line.setAttribute('x2',nb.x);line.setAttribute('y2',nb.y);
+    line.setAttribute('stroke','rgba(0,212,255,.2)');line.setAttribute('stroke-width','1');
+    edgeGroup.appendChild(line);
+  });
+  svg.appendChild(edgeGroup);
+  // nodes
+  const nodeGroup=document.createElementNS('http://www.w3.org/2000/svg','g');
+  netNodes.forEach(n=>{
+    // pulse ring for server
+    if(n.id==='srv'){
+      const pulse=document.createElementNS('http://www.w3.org/2000/svg','circle');
+      pulse.setAttribute('cx',n.x);pulse.setAttribute('cy',n.y);pulse.setAttribute('r',n.r+4);
+      pulse.setAttribute('fill','none');pulse.setAttribute('stroke',n.color);pulse.setAttribute('stroke-width','1');
+      pulse.setAttribute('opacity','.4');
+      const anim=document.createElementNS('http://www.w3.org/2000/svg','animate');
+      anim.setAttribute('attributeName','r');anim.setAttribute('values',`${n.r+4};${n.r+18};${n.r+4}`);
+      anim.setAttribute('dur','2s');anim.setAttribute('repeatCount','indefinite');
+      const anim2=document.createElementNS('http://www.w3.org/2000/svg','animate');
+      anim2.setAttribute('attributeName','opacity');anim2.setAttribute('values','.4;0;.4');
+      anim2.setAttribute('dur','2s');anim2.setAttribute('repeatCount','indefinite');
+      pulse.appendChild(anim);pulse.appendChild(anim2);
+      nodeGroup.appendChild(pulse);
+    }
+    const circ=document.createElementNS('http://www.w3.org/2000/svg','circle');
+    circ.setAttribute('cx',n.x);circ.setAttribute('cy',n.y);circ.setAttribute('r',n.r);
+    circ.setAttribute('fill','#0D1B2E');circ.setAttribute('stroke',n.color);circ.setAttribute('stroke-width','1.5');
+    nodeGroup.appendChild(circ);
+    const txt=document.createElementNS('http://www.w3.org/2000/svg','text');
+    txt.setAttribute('x',n.x);txt.setAttribute('y',n.y+n.r+12);
+    txt.setAttribute('text-anchor','middle');txt.setAttribute('font-family','JetBrains Mono,monospace');
+    txt.setAttribute('font-size','9');txt.setAttribute('fill',n.color);txt.textContent=n.label;
+    nodeGroup.appendChild(txt);
+    const sub=document.createElementNS('http://www.w3.org/2000/svg','text');
+    sub.setAttribute('x',n.x);sub.setAttribute('y',n.y+n.r+21);
+    sub.setAttribute('text-anchor','middle');sub.setAttribute('font-family','JetBrains Mono,monospace');
+    sub.setAttribute('font-size','7');sub.setAttribute('fill','rgba(122,143,166,.6)');sub.textContent=n.sub;
+    nodeGroup.appendChild(sub);
+  });
+  svg.appendChild(nodeGroup);
+  // packets
+  const pktGroup=document.createElementNS('http://www.w3.org/2000/svg','g');
+  svg.appendChild(pktGroup);
+  function spawnPacket(){
+    if(!document.getElementById('panel-net').classList.contains('open')) return;
+    const eid=Math.floor(Math.random()*netEdges.length);
+    const [a,b]=netEdges[eid].split('-');
+    const na=netNodes.find(n=>n.id===a),nb=netNodes.find(n=>n.id===b);
+    const dir=Math.random()>.5;
+    const sx=dir?na.x:nb.x, sy=dir?na.y:nb.y, ex=dir?nb.x:na.x, ey=dir?nb.y:na.y;
+    const c=document.createElementNS('http://www.w3.org/2000/svg','circle');
+    c.setAttribute('r','3');c.setAttribute('fill','#00FF88');c.setAttribute('opacity','.9');
+    pktGroup.appendChild(c);
+    const dur=600+Math.random()*400;
+    const start=performance.now();
+    function animPkt(t){
+      if(!document.getElementById('panel-net').classList.contains('open')){c.remove();return;}
+      const p=Math.min(1,(t-start)/dur);
+      c.setAttribute('cx',sx+(ex-sx)*p);c.setAttribute('cy',sy+(ey-sy)*p);
+      if(p<1) requestAnimationFrame(animPkt);
+      else c.remove();
+    }
+    requestAnimationFrame(animPkt);
+    panelTimers['net_pkt']=setTimeout(spawnPacket,200+Math.random()*400);
+  }
+  spawnPacket();
+}
+
+// ── LOG PANEL ──
+const logUsers=[
+  {u:'admin',cls:'admin'},{u:'doc_perez',cls:'doc'},{u:'doc_garcia',cls:'doc'},
+  {u:'doc_martinez',cls:'doc'},{u:'dir_hernandez',cls:'admin'},{u:'SYSTEM',cls:'sys'},
+];
+const logActions=[
+  {t:'INSERT INTO asistencia (alumno_id,fecha,estado) VALUES (?,?,?)',c:'ins'},
+  {t:'UPDATE calificaciones SET nota=? WHERE alumno_id=? AND materia=?',c:'upd'},
+  {t:'SELECT * FROM expedientes WHERE seccion=? ORDER BY apellido',c:'sel'},
+  {t:'INSERT INTO asistencia (alumno_id,fecha,estado) VALUES (?,?,?)',c:'ins'},
+  {t:'SELECT COUNT(*) FROM estudiantes WHERE activo=1',c:'sel'},
+  {t:'BACKUP DATABASE → school_backup.db.enc',c:'bak'},
+  {t:'UPDATE usuarios SET ultimo_acceso=NOW() WHERE id=?',c:'upd'},
+  {t:'SELECT * FROM audit_log ORDER BY ts DESC LIMIT 50',c:'sel'},
+  {t:'INSERT INTO reportes (tipo,fecha,generado_por) VALUES (?,?,?)',c:'ins'},
+];
+let logTotal=0;
+
+function initLog(){
+  document.getElementById('log-container').innerHTML='';
+  logTotal=Math.floor(Math.random()*40)+80;
+  const el=document.getElementById('log-count');
+  if(el) el.textContent=logTotal;
+  // seed some entries
+  for(let i=0;i<12;i++) addLogEntry();
+  panelTimers['log']=setInterval(()=>{addLogEntry();},1400+Math.random()*600);
+}
+function addLogEntry(){
+  const c=document.getElementById('log-container');
+  if(!c) return;
+  const now=new Date();
+  const ts=now.toISOString().replace('T',' ').slice(0,19);
+  const usr=logUsers[Math.floor(Math.random()*logUsers.length)];
+  const act=logActions[Math.floor(Math.random()*logActions.length)];
+  logTotal++;
+  const el=document.getElementById('log-count');
+  if(el) el.textContent=logTotal;
+  const entry=document.createElement('div');
+  entry.className='log-entry';
+  entry.innerHTML=`<span class="log-ts">[${ts}]</span><span class="log-user ${usr.cls}">${usr.u}</span><span class="log-action ${act.c}">→ ${act.t}</span>`;
+  c.appendChild(entry);
+  c.scrollTop=c.scrollHeight;
+  if(c.children.length>60) c.removeChild(c.firstChild);
+}
+
+// ── ENC PANEL ──
+const plainSamples=[
+  'alumno_id: 847\nnombre: "García, María"\nseccion: "3-A"\nfecha_nac: "2010-03-14"\nrepresentante: "García, Carlos"',
+  'asistencia_id: 2041\nalumno_id: 312\nfecha: "2026-05-22"\nestado: "PRESENTE"\nhora_registro: "07:48:03"',
+  'calificacion_id: 5821\nalumno_id: 991\nmateria: "MATEMÁTICAS"\nnota: 17.5\nlapso: 2\nfecha: "2026-05-22"',
+];
+let encIdx=0;
+
+function randHex(n){return Array.from({length:n},()=>Math.floor(Math.random()*256).toString(16).padStart(2,'0')).join('');}
+function fmtHex(hex){return hex.match(/.{1,32}/g).map(l=>l.match(/.{1,2}/g).join(' ')).join('\n');}
+
+function initEnc(){
+  const key=randHex(32);
+  const kEl=document.getElementById('enc-key-val');
+  if(kEl) kEl.textContent=key.match(/.{1,16}/g).join('\n');
+  updateEncData();
+  panelTimers['enc']=setInterval(()=>{updateEncData();},1800);
+}
+function updateEncData(){
+  const plain=plainSamples[encIdx%plainSamples.length]; encIdx++;
+  const pEl=document.getElementById('enc-plain');
+  if(pEl) pEl.textContent=plain;
+  const cipher=fmtHex(randHex(plain.length+16));
+  const cEl=document.getElementById('enc-cipher');
+  if(cEl) cEl.textContent=cipher;
+}
+
+// ─────────────────────────────────────────
+//  TEMAS: HACKING / CYBERPUNK / DEFAULT
+// ─────────────────────────────────────────
+let activeTheme='default';
+
+function setTheme(theme){
+  const hckEl=document.getElementById('tog-hck');
+  const cpkEl=document.getElementById('tog-cpk');
+  if(activeTheme===theme){
+    activeTheme='default';
+    document.body.className='';
+    hckEl.classList.remove('on');
+    cpkEl.classList.remove('on');
+  } else {
+    activeTheme=theme;
+    document.body.className='';
+    if(theme==='hack'){
+      document.body.classList.add('t-hack');
+      hckEl.classList.add('on');
+      cpkEl.classList.remove('on');
+    } else {
+      document.body.classList.add('t-cyber');
+      cpkEl.classList.add('on');
+      hckEl.classList.remove('on');
+    }
+  }
+}
+
+// ─────────────────────────────────────────
+//  SCANNER LINE (tecla S)
+// ─────────────────────────────────────────
+let scannerEnabled=false, scannerAnim=null;
+const scanEl=document.getElementById('scanner');
+
+function runScanner(){
+  if(!scannerEnabled){scanEl.style.opacity='0';return;}
+  const h=window.innerHeight, dur=3200; let start=null;
+  scanEl.style.opacity='1';
+  function frame(ts){
+    if(!scannerEnabled){scanEl.style.opacity='0';return;}
+    if(!start) start=ts;
+    const p=((ts-start)%dur)/dur;
+    scanEl.style.top=(p*h)+'px';
+    const edge=Math.min(p,1-p)*6;
+    scanEl.style.opacity=Math.min(1,edge).toString();
+    scannerAnim=requestAnimationFrame(frame);
+  }
+  scannerAnim=requestAnimationFrame(frame);
+}
+
+// ─────────────────────────────────────────
+//  GEO SHAPES — show on load
+// ─────────────────────────────────────────
+(function showGeo(){
+  document.querySelectorAll('.geo-el').forEach((el,i)=>{
+    setTimeout(()=>el.classList.add('vis'),800+i*300);
+  });
+})();
+
+// ─────────────────────────────────────────
+//  HUD CLOCK
+// ─────────────────────────────────────────
+(function hudClock(){
+  const el=document.getElementById('hud-tr');
+  if(!el) return;
+  setInterval(()=>{
+    const t=new Date().toTimeString().slice(0,8);
+    el.textContent='ENCRIPTADO AES-256 ◈ '+t;
+  },1000);
+})();
+
+
+
+// Scanner key S
+document.addEventListener('keydown',e=>{
+  if((e.key==='s'||e.key==='S')&&!document.querySelector('.panel.open')){
+    scannerEnabled=!scannerEnabled;
+    if(scannerEnabled) runScanner();
+    else{cancelAnimationFrame(scannerAnim);scanEl.style.opacity='0';}
+  }
+},true);
+</script>
+</body>
+</html>
